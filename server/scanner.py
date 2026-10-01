@@ -290,18 +290,18 @@ def process_comic(
     is_leaf = not repo.folder_has_subfolders(folder_id)
     series_from_folder = comic_path.parent.name if is_leaf else None
 
-    comicinfo_fields = comicinfo.model_dump(exclude_none=True) if comicinfo else {}
+    comicinfo_fields = comicinfo.model_dump() if comicinfo else {}
 
     # Tags are stored through the many-to-many tag index, not metadata.
     embedded_tags = comicinfo_fields.pop("tags", None)
 
-    if comicinfo_fields:
+    if comicinfo is not None:
         series = comicinfo_fields.pop("series", None) or series_from_folder
         payload = ComicMetadataUpdate(
             series=series,
             **comicinfo_fields,
         )
-        repo.update_comic_metadata(comic.id, payload)
+        repo.sync_comic_metadata(comic.id, payload)
     elif series_from_folder is not None:
         repo.update_comic_metadata(
             comic.id,

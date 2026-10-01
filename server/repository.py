@@ -298,6 +298,26 @@ class Repository:
         self.session.add(meta)
         self.session.flush()
 
+    def sync_comic_metadata(self, comic_id: int, payload: ComicMetadataUpdate) -> None:
+        """Synchronize authoritative embedded metadata for a comic.
+
+        Unlike update_comic_metadata(), None values are significant here:
+        they clear stale descriptive metadata that is no longer present in
+        the canonical embedded ComicInfo.
+        """
+        statement = select(ComicMetadata).where(ComicMetadata.comic_id == comic_id)
+        meta = self.session.exec(statement).first()
+        if not meta:
+            meta = ComicMetadata(comic_id=comic_id)
+            self.session.add(meta)
+            self.session.flush()
+
+        for key, value in payload.model_dump().items():
+            setattr(meta, key, value)
+
+        self.session.add(meta)
+        self.session.flush()
+
     def set_comic_tags(self, comic_id: int, tags: list[str]) -> None:
         """Synchronize a comic's tags from authoritative embedded metadata."""
         normalized = sorted(
