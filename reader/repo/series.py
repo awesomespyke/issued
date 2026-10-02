@@ -42,6 +42,52 @@ def get_all_series_with_counts(conn, show_explicit: bool = True) -> list[dict]:
     cur = conn.execute(sql)
     return [dict(row) for row in cur.fetchall()]
 
+def get_all_publishers(conn, show_explicit: bool = True) -> list[str]:
+    """All publishers represented in visible comic metadata."""
+    sql = """
+        SELECT DISTINCT TRIM(m.publisher) AS name
+        FROM metadata m
+        INNER JOIN comics c ON c.id = m.comic_id
+        WHERE m.publisher IS NOT NULL
+          AND TRIM(m.publisher) != ''
+    """
+    sql += f" AND {explicit_filter(show_explicit)}"
+    sql += """
+        ORDER BY name COLLATE NOCASE
+    """
+    cur = conn.execute(sql)
+    return [row["name"] for row in cur.fetchall()]
+
+
+def get_all_creators(conn, show_explicit: bool = True) -> list[str]:
+    """All individual creators represented in visible comic metadata."""
+    sql = """
+        SELECT m.writer, m.penciller, m.artist
+        FROM metadata m
+        INNER JOIN comics c ON c.id = m.comic_id
+        WHERE 1 = 1
+    """
+    sql += f" AND {explicit_filter(show_explicit)}"
+
+    cur = conn.execute(sql)
+
+    creators: dict[str, str] = {}
+
+    for row in cur.fetchall():
+        for field in ("writer", "penciller", "artist"):
+            value = row[field]
+            if not value:
+                continue
+
+            for name in value.split(","):
+                name = name.strip()
+                if not name:
+                    continue
+
+                key = name.casefold()
+                creators.setdefault(key, name)
+
+    return sorted(creators.values(), key=str.casefold)
 
 def get_comics_for_metadata_series(
     conn,

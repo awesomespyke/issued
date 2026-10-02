@@ -1,0 +1,24 @@
+﻿{% extends "base.html" %}
+{% block title %}{{ heading }} - {{ title }}{% endblock %}
+
+{% block content %}
+<div class="facet-index fade-in">
+  <h1
+    class="mb-6 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">
+    {{ heading }}
+  </h1>
+
+  {% if names %}
+  <ul class="flex flex-wrap gap-3">
+    {% for name in names %}
+    <li>
+      <a href="{% if route_name == 'browse_creator' %}{{ url_path(request, 'browse_creator', creator_name=name) }}{% else %}{{ url_path(request, 'browse_publisher', publisher_name=name) }}{% endif %}"
+        class="inline-flex items-center rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-700 shadow-sm transition hover:bg-violet-50">
+        {{ name }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}

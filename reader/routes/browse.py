@@ -341,6 +341,30 @@ def browse_metadata_series(request: Request, series_name: str):
         },
     )
 
+# --- Browse: creators ---
+
+
+@router.get("/creators")
+def browse_creators(request: Request):
+    """Browse creators represented in comic metadata."""
+    with db_connection() as conn:
+        names = repo.get_all_creators(
+            conn,
+            show_explicit=_show_explicit(request),
+        )
+
+    return templates.TemplateResponse(
+        request,
+        "facet-index.html",
+        {
+            "title": "Creators",
+            "heading": "Creators",
+            "names": names,
+            "route_name": "browse_creator",
+            "route_param": "creator_name",
+            "reader_auth_enabled": _reader_auth_enabled(),
+        },
+    )
 
 # --- Browse: creator ---
 
@@ -376,6 +400,31 @@ def browse_creator(request: Request, creator_name: str):
             "reader_auth_enabled": _reader_auth_enabled(),
             "folder_id": None,
             "is_leaf": False,
+        },
+    )
+
+# --- Browse: publishers ---
+
+
+@router.get("/publishers")
+def browse_publishers(request: Request):
+    """Browse publishers represented in comic metadata."""
+    with db_connection() as conn:
+        names = repo.get_all_publishers(
+            conn,
+            show_explicit=_show_explicit(request),
+        )
+
+    return templates.TemplateResponse(
+        request,
+        "facet-index.html",
+        {
+            "title": "Publishers",
+            "heading": "Publishers",
+            "names": names,
+            "route_name": "browse_publisher",
+            "route_param": "publisher_name",
+            "reader_auth_enabled": _reader_auth_enabled(),
         },
     )
 

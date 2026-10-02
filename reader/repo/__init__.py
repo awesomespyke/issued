@@ -44,6 +44,8 @@ from .tags import (
 )
 from .series import (
     get_all_series_with_counts,
+    get_all_creators,
+    get_all_publishers,
     get_comics_for_metadata_series,
     get_metadata_series_for_comic,
     get_library_entries,
@@ -66,5 +68,5 @@ __all__ = [
     "get_comics_for_tag", "get_popular_tags",
    "get_all_series_with_counts", "get_comics_for_metadata_series",
 "get_metadata_series_for_comic", "get_library_entries", "get_library_entries_for_creator",
-"get_library_entries_for_publisher",
+"get_library_entries_for_publisher", "get_all_creators", "get_all_publishers",
 ]
