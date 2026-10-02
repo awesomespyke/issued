@@ -379,6 +379,43 @@ def browse_creator(request: Request, creator_name: str):
         },
     )
 
+# --- Browse: publisher ---
+
+
+@router.get("/publisher/{publisher_name:path}")
+def browse_publisher(request: Request, publisher_name: str):
+    """Browse reading choices from a publisher."""
+    with db_connection() as conn:
+        library_entries = repo.get_library_entries_for_publisher(
+            conn,
+            publisher_name,
+            show_explicit=_show_explicit(request),
+        )
+
+    if not library_entries:
+        raise HTTPException(status_code=404, detail="Publisher not found")
+
+    return templates.TemplateResponse(
+        request,
+        "browser.html",
+        {
+            "title": publisher_name,
+            "breadcrumbs": [],
+            "folders": [],
+            "comics": [],
+            "grouped_comics": [],
+            "library_entries": library_entries,
+            "is_search": False,
+            "show_last_added": False,
+            "last_added_comics": [],
+            "continue_reading_comics": [],
+            "homepage_tags": [],
+            "reader_auth_enabled": _reader_auth_enabled(),
+            "folder_id": None,
+            "is_leaf": False,
+        },
+    )
+
 # --- Browse: tags ---
 
 

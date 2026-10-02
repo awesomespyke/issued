@@ -235,3 +235,33 @@ def get_library_entries_for_creator(
             matched.append(entry)
 
     return matched
+
+def get_library_entries_for_publisher(
+    conn,
+    publisher_name: str,
+    show_explicit: bool = True,
+) -> list[dict]:
+    """Reading choices containing a comic from an exact publisher."""
+    publisher_key = publisher_name.strip().casefold()
+
+    def published_by(value: str | None) -> bool:
+        return bool(value and value.strip().casefold() == publisher_key)
+
+    entries = get_library_entries(conn, show_explicit=show_explicit)
+    matched = []
+
+    for entry in entries:
+        if entry["entry_type"] == "comic":
+            if published_by(entry.get("publisher")):
+                matched.append(entry)
+            continue
+
+        comics = get_comics_for_metadata_series(
+            conn,
+            entry["series"],
+            show_explicit=show_explicit,
+        )
+        if any(published_by(comic.get("publisher")) for comic in comics):
+            matched.append(entry)
+
+    return matched

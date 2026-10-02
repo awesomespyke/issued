@@ -7,13 +7,9 @@
         <th class="w-14 py-2 pl-3 pr-2"></th>
         <th class="py-2 pr-4">Title</th>
         <th class="py-2 pr-4">Publisher</th>
-        <th class="py-2 pr-3 text-center">Year</th>
-        <th class="py-2 pr-4">Writer / Penciller</th>
-        <th class="py-2 pr-3 text-center">Pages</th>
-        <th class="py-2 pr-3 text-center">Score</th>
+        <th class="py-2 pr-4">Creator</th>
         <th class="py-2 pr-3 text-center">Done</th>
-        <th class="py-2 pr-3 text-center">Last read</th>
-        <th class="w-8 py-2 pr-3"></th>
+
       </tr>
     </thead>
     <tbody class="divide-y divide-gray-50">
@@ -27,17 +23,17 @@
             </a>
           </div>
         </td>
+
         <td class="py-2 pr-4">
           <a href="{{ url_path(request, 'reader_view', comic_uuid=c.uuid) }}" class="block">
             <p class="font-semibold text-gray-900 leading-snug line-clamp-2">{% if c.get('title') %}{{ c.title }}{% if c.get('issue_number') is not none %} #{{ c.issue_number }}{% endif %}{% else %}{{ c.filename }}{% endif %}</p>
           </a>
         </td>
+
         <td class="py-2 pr-4 text-gray-700">
-          {% if c.get('publisher') %}{{ c.publisher }}{% else %}<span class="text-gray-300">&mdash;</span>{% endif %}
+          {% if c.get('publisher') %}<a href="{{ url_path(request, 'browse_publisher', publisher_name=c.publisher) }}" class="hover:text-violet-700 hover:underline">{{ c.publisher }}</a>{% endif %}
         </td>
-        <td class="py-2 pr-3 text-center text-gray-700">
-          {% if c.get('year') %}{{ c.year }}{% else %}<span class="text-gray-300">&mdash;</span>{% endif %}
-        </td>
+
         <td class="py-2 pr-4">
           {% if c.get('writer') %}
           <span class="flex items-center gap-1 text-gray-700">
@@ -49,22 +45,8 @@
             <i data-lucide="pencil" class="h-3 w-3 shrink-0 text-gray-400"></i><a href="{{ url_path(request, 'browse_creator', creator_name=c.penciller) }}" class="hover:text-violet-700 hover:underline">{{ c.penciller }}</a>
           </span>
           {% endif %}
-          {% if not c.get('writer') and not c.get('penciller') %}
-          <span class="text-gray-300">&mdash;</span>
-          {% endif %}
         </td>
-        <td class="py-2 pr-3 text-center text-gray-700">
-          {% if c.get('page_count') %}{{ c.page_count }}{% else %}<span class="text-gray-300">&mdash;</span>{% endif %}
-        </td>
-        <td class="py-2 pr-3 text-center">
-          {% if c.get('score') is not none and c.score != '' %}
-          <span class="inline-flex items-center gap-0.5 font-semibold text-amber-500">
-            <i data-lucide="star" class="h-3 w-3 fill-amber-400 text-amber-400"></i>{{ c.score }}
-          </span>
-          {% else %}
-          <span class="text-gray-300">&mdash;</span>
-          {% endif %}
-        </td>
+
         <td class="py-2 pr-3 text-center">
           <button type="button"
             class="comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition {% if c.get('is_completed') %}bg-violet-600 text-white{% else %}bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700{% endif %}"
@@ -73,12 +55,6 @@
             aria-label="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
             <i data-lucide="check" class="h-4 w-4"></i>
           </button>
-        </td>
-        <td class="py-2 pr-3 text-center text-xs text-gray-500">
-          {% if c.get('last_read_at') %}{{ c.last_read_at[:10] }}{% else %}<span class="text-gray-300">&mdash;</span>{% endif
-          %}
-        </td>
-        <td class="py-2 pr-3 text-center">
         </td>
       </tr>
       {% endfor %}
