@@ -131,13 +131,12 @@
   {% include 'partials/comics-section.html' %}
   {% endif %}
 
-  {% if not folders and not comics and not grouped_comics %}
+  {% if is_search and not comics and not grouped_comics %}
   <div class="flex flex-col items-center justify-center py-16 text-center">
     <i data-lucide="file-x" class="mb-4 h-16 w-16 text-gray-300"></i>
-    <p class="text-lg font-medium text-gray-500">{% if is_search %}No results found{% else %}No comics or folders here{%
-      endif %}</p>
+    <p class="text-lg font-medium text-gray-500">No results found</p>
   </div>
-  {% endif %}
+{% endif %}
 </div>
 
 
