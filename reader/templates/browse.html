@@ -1,0 +1,28 @@
+﻿{% extends "base.html" %}
+{% block title %}Browse{% endblock %}
+
+{% block content %}
+<div class="browse-index fade-in">
+  <h1
+    class="mb-6 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">
+    Browse
+  </h1>
+
+  <div class="flex flex-wrap gap-3">
+    <a href="{{ url_path(request, 'browse_series') }}"
+      class="inline-flex items-center rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-700 shadow-sm transition hover:bg-violet-50">
+      Series
+    </a>
+
+    <a href="{{ url_path(request, 'browse_creators') }}"
+      class="inline-flex items-center rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-700 shadow-sm transition hover:bg-violet-50">
+      Creators
+    </a>
+
+    <a href="{{ url_path(request, 'browse_publishers') }}"
+      class="inline-flex items-center rounded-full border border-violet-200 bg-white px-4 py-2 text-sm font-medium text-violet-700 shadow-sm transition hover:bg-violet-50">
+      Publishers
+    </a>
+  </div>
+</div>
+{% endblock %}

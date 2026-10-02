@@ -66,10 +66,8 @@
           aria-label="Main">
           <a href="{{ url_path(request, 'browse_root') }}"
             class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Library</a>
-          <a href="{{ url_path(request, 'browse_series') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Series</a>
-          <a href="{{ url_path(request, 'browse_tags') }}"
-            class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Tags</a>
+          <a href="{{ url_path(request, 'browse_facets') }}"
+  class="rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-violet-50 hover:text-violet-800 touch-manipulation">Browse</a>
           {% if reader_auth_enabled %}
           <form action="{{ url_path(request, 'reader_logout') }}" method="post" class="inline">
             <button type="submit"

@@ -293,6 +293,20 @@ def reader_view(
         },
     )
 
+# --- Browse: facets ---
+
+
+@router.get("/browse")
+def browse_facets(request: Request):
+    """Browse the library through metadata relationships."""
+    return templates.TemplateResponse(
+        request,
+        "browse.html",
+        {
+            "title": "Browse",
+            "reader_auth_enabled": _reader_auth_enabled(),
+        },
+    )
 
 # --- Browse: metadata series ---
 
