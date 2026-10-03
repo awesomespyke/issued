@@ -42,13 +42,20 @@ import {
 
   const comicUuid = reader.dataset.comicUuid;
   const pageCount = parseInt(reader.dataset.pageCount, 10) || 1;
-  const initialPage = parseInt(reader.dataset.initialPage, 10) || 1;
+  const bookmarkKey = `spykespace:progress:v1:${comicUuid}`;
+
+  const getLocalBookmark = () => {
+    const saved = parseInt(localStorage.getItem(bookmarkKey), 10);
+    if (!Number.isInteger(saved) || saved < 1 || saved > pageCount) return 1;
+    return saved;
+  };
+
+  const initialPage = getLocalBookmark();
   const wasCompleted = reader.dataset.wasCompleted === 'true';
 
   let currentPage = initialPage;
   let lastVisiblePage = initialPage;
   let loading = false;
-  let progressTimer = null;
   let hideTimer = null;
   let twoPageMode = false;
   let coverSeparate = true;
@@ -193,44 +200,31 @@ import {
 
   const navigate = (delta) => updatePage(delta > 0 ? getNextPage() : getPrevPage());
 
-  // --- Progress save (debounced) ---
+  // --- Local reading progress ---
 
-  const progressPayload = (lastVisible) => ({
-    current_page: lastVisible,
-    is_completed: completed || lastVisible >= pageCount,
-  });
-
-  const persistProgress = async (lastVisible, { showError = false } = {}) => {
+  const persistProgress = (lastVisible) => {
     try {
-      const response = await fetch(`/reader/api/comic/${encodeURIComponent(comicUuid)}/progress`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(progressPayload(lastVisible)),
-      });
-      if (!response.ok) throw new Error(`Progress save failed with ${response.status}`);
+      localStorage.setItem(bookmarkKey, String(lastVisible));
       progressError?.classList.add('hidden');
       return true;
     } catch (_) {
-      if (showError) progressError?.classList.remove('hidden');
+      progressError?.classList.remove('hidden');
       return false;
     }
   };
 
   const saveProgress = (page, rightPage) => {
     const lastVisible = rightPage ?? page;
-    clearTimeout(progressTimer);
-    progressTimer = setTimeout(() => { persistProgress(lastVisible); }, 500);
+    persistProgress(lastVisible);
   };
 
-  const navigateToComic = async (event) => {
+  const navigateToComic = (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+
     const link = event.currentTarget;
-    clearTimeout(progressTimer);
-    link.setAttribute('aria-disabled', 'true');
-    const saved = await persistProgress(lastVisiblePage, { showError: true });
-    link.removeAttribute('aria-disabled');
-    if (saved) window.location.assign(link.href);
+    persistProgress(lastVisiblePage);
+    window.location.assign(link.href);
   };
 
   // --- Progress bar scrubbing ---
