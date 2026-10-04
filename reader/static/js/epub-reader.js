@@ -7,11 +7,42 @@ const comicUuid = root.dataset.comicUuid;
 const filename = root.dataset.filename;
 
 const bookUrl = `/reader/api/comic/${comicUuid}/file`;
-const bookmarkKey = `issued:epub:v1:${comicUuid}`;
+const progressUrl = `/reader/api/comic/${comicUuid}/progress`;
+const epubProgressUrl = `/reader/api/comic/${comicUuid}/epub-progress`;
+
+async function getSavedLocation() {
+  const response = await fetch(progressUrl);
+
+  if (!response.ok) {
+    throw new Error(`Progress fetch failed: ${response.status}`);
+  }
+
+  const progress = await response.json();
+  return progress.epub_location || null;
+}
+
+async function saveLocation(cfi) {
+  const response = await fetch(epubProgressUrl, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      epub_location: cfi,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Progress save failed: ${response.status}`);
+  }
+}
 
 async function openBook() {
   try {
-    const response = await fetch(bookUrl);
+    const [response, savedLocation] = await Promise.all([
+      fetch(bookUrl),
+      getSavedLocation(),
+    ]);
 
     if (!response.ok) {
       throw new Error(`EPUB fetch failed: ${response.status}`);
@@ -44,11 +75,11 @@ async function openBook() {
       const cfi = event.detail?.cfi;
 
       if (cfi) {
-        localStorage.setItem(bookmarkKey, cfi);
+        saveLocation(cfi).catch(error => {
+          console.error('Failed to save EPUB progress:', error);
+        });
       }
     });
-
-    const savedLocation = localStorage.getItem(bookmarkKey);
 
     await view.init({
       lastLocation: savedLocation,

@@ -69,6 +69,7 @@ class ComicMetadataBase(SQLModel):
     # Reading progress (continue reading)
     is_completed: bool = False
     current_page: Optional[int] = None  # 1-based page last viewed
+    epub_location: Optional[str] = None  # EPUB CFI/location for reflowable books
     last_read_at: Optional[datetime] = None
 
 class ComicMetadata(ComicMetadataBase, table=True):

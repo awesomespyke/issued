@@ -1,0 +1,18 @@
+:8080 {
+    basic_auth {
+        spykespace $2a$14$cmJPDvBb0bCfIf00/y5I5.QXDA3CQ5ZQOrSbG4AEjSkFfEu8JT8tW
+    }
+
+    handle /reader/* {
+        reverse_proxy issued:8181
+    }
+
+    handle /opds/* {
+        reverse_proxy issued:8181
+    }
+
+    handle {
+        redir / /reader/ 302
+        reverse_proxy issued:8181
+    }
+}

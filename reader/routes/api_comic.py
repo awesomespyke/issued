@@ -41,6 +41,10 @@ class ProgressUpdate(BaseModel):
     is_completed: bool | None = None
 
 
+class EpubProgressUpdate(BaseModel):
+    epub_location: str
+
+
 # --- Comic info and page ---
 
 
@@ -188,6 +192,24 @@ def api_comic_progress_patch(comic_uuid: str, body: ProgressUpdate):
             raise HTTPException(status_code=404, detail="Comic not found")
         repo.update_progress(conn, comic_uuid, body.current_page, body.is_completed)
         return {"ok": True}
+
+
+@router.patch("/api/comic/{comic_uuid}/epub-progress")
+def api_comic_epub_progress_patch(comic_uuid: str, body: EpubProgressUpdate):
+    """Update EPUB reading position."""
+    comic = services.get_comic_by_uuid(comic_uuid)
+    if not comic:
+        raise HTTPException(status_code=404, detail="Publication not found")
+    if comic.get("format") != "epub":
+        raise HTTPException(
+            status_code=400,
+            detail="EPUB progress is only available for EPUB publications",
+        )
+
+    with db_connection() as conn:
+        repo.update_epub_progress(conn, comic_uuid, body.epub_location)
+
+    return {"ok": True}
 
 
 @router.post("/api/comic/{comic_uuid}/progress/clear")

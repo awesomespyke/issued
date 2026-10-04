@@ -4,7 +4,7 @@ import {
 } from './reader-interactions.js';
 
 /**
- * Issued web reader – page navigation, fullscreen, progress tracking, spread view
+ * Issued web reader - page navigation, fullscreen, progress tracking, spread view
  */
 (() => {
   const reader = document.querySelector('.reader');
@@ -189,7 +189,7 @@ import {
     }
 
     // Update UI
-    pageNumEl.textContent = rightPage ? `${page}–${rightPage}` : `${page}`;
+    pageNumEl.textContent = rightPage ? `${page}-${rightPage}` : `${page}`;
     progressBar.style.width = `${(page / pageCount) * 100}%`;
     prevBtn.disabled = getPrevPage() < 1;
     nextBtn.disabled = getNextPage() > pageCount;
@@ -206,11 +206,28 @@ import {
     try {
       localStorage.setItem(bookmarkKey, String(lastVisible));
       progressError?.classList.add('hidden');
-      return true;
     } catch (_) {
       progressError?.classList.remove('hidden');
-      return false;
     }
+
+    fetch(`/reader/api/comic/${encodeURIComponent(comicUuid)}/progress`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        current_page: lastVisible,
+        is_completed: completed || lastVisible >= pageCount,
+      }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          console.error('Comic progress save failed:', response.status, response.statusText);
+        }
+      })
+      .catch((error) => {
+        console.error('Comic progress save failed:', error);
+      });
+
+    return true;
   };
 
   const saveProgress = (page, rightPage) => {

@@ -73,6 +73,8 @@
   </div>
 
 
+  {% include 'partials/continue-reading.html' %}
+
   {% if folder_id is defined and folder_id and is_leaf %}
   <div class="mb-4 flex flex-wrap items-center gap-2">
     {% if series_continue and series_continue.status == 'ready' %}

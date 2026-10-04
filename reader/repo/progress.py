@@ -13,13 +13,14 @@ def get_progress(conn, comic_uuid: str) -> dict | None:
     if not comic_id:
         return None
     cur = conn.execute(
-        "SELECT current_page, is_completed, last_read_at FROM metadata WHERE comic_id = ?",
+        "SELECT current_page, epub_location, is_completed, last_read_at FROM metadata WHERE comic_id = ?",
         (comic_id,),
     )
     meta = cur.fetchone()
-    out = {"current_page": 1, "is_completed": False, "last_read_at": None}
+    out = {"current_page": 1, "epub_location": None, "is_completed": False, "last_read_at": None}
     if meta:
         out["current_page"] = meta["current_page"] if meta["current_page"] is not None else 1
+        out["epub_location"] = meta["epub_location"]
         out["is_completed"] = bool(meta["is_completed"]) if meta["is_completed"] is not None else False
         out["last_read_at"] = meta["last_read_at"]
     return out
@@ -45,6 +46,22 @@ def update_progress(conn, comic_uuid: str, current_page: int, is_completed: bool
     conn.commit()
 
 
+def update_epub_progress(conn, comic_uuid: str, epub_location: str) -> None:
+    """Set EPUB location and last_read_at. Creates metadata row if needed."""
+    comic_id = get_comic_id_by_uuid(conn, comic_uuid)
+    if not comic_id:
+        return
+    ensure_metadata_row(conn, comic_id)
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute(
+        """UPDATE metadata
+           SET epub_location = ?, last_read_at = ?, is_completed = 0
+           WHERE comic_id = ?""",
+        (epub_location, now, comic_id),
+    )
+    conn.commit()
+
+
 def clear_progress(conn, comic_uuid: str) -> None:
     """Reset current_page, last_read_at, is_completed for comic. No-op if no metadata row."""
     comic_id = get_comic_id_by_uuid(conn, comic_uuid)
@@ -54,7 +71,7 @@ def clear_progress(conn, comic_uuid: str) -> None:
     if not cur.fetchone():
         return
     conn.execute(
-        "UPDATE metadata SET current_page = NULL, last_read_at = NULL, is_completed = 0 WHERE comic_id = ?",
+        "UPDATE metadata SET current_page = NULL, epub_location = NULL, last_read_at = NULL, is_completed = 0 WHERE comic_id = ?",
         (comic_id,),
     )
     conn.commit()

@@ -32,6 +32,7 @@ from .metadata import (
 from .progress import (
     get_progress,
     update_progress,
+    update_epub_progress,
     clear_progress,
     mark_all_comics_in_folder_completed,
     toggle_comic_completed,
@@ -62,7 +63,7 @@ __all__ = [
     "search_comics", "search_comics_grouped",
     "get_comic_id_by_uuid", "get_folder_id_for_comic", "get_initial_page",
     "get_metadata", "ensure_metadata_row", "update_metadata",
-    "get_progress", "update_progress", "clear_progress",
+    "get_progress", "update_progress", "update_epub_progress", "clear_progress",
     "mark_all_comics_in_folder_completed", "toggle_comic_completed",
     "get_tags_for_comic", "get_all_tags_with_counts",
     "get_comics_for_tag", "get_popular_tags",

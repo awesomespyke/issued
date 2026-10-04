@@ -203,7 +203,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script type="module" src="{{ url_path(request, 'reader_static', path='/js/reader.js') }}"></script>
+<script type="module" src="{{ url_path(request, 'reader_static', path='/js/reader.js') }}?v=2"></script>
 <script>
   (function () {
     const comicUuid = document.querySelector('.reader[data-comic-uuid]')?.dataset.comicUuid;
