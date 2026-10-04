@@ -74,3 +74,41 @@ def api_library_scan():
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Scan failed: {exc}") from exc
     return {"ok": True, "stats": stats}
+
+
+@router.get("/api/currently-reading")
+def api_currently_reading(request: Request):
+    """Return unfinished comics for SpykeSpace's Currently Reading shelf."""
+    show_explicit = (
+        request.cookies.get("issued-show-explicit", "true").lower() != "false"
+    )
+
+    with db_connection() as conn:
+        comics = repo.get_continue_reading_comics(
+            conn,
+            limit=12,
+            show_explicit=show_explicit,
+        )
+
+    return [
+        {
+            "type": "publication",
+            "title": comic.get("filename") or "Untitled",
+            "source": "issued",
+            "cover_url": url_path(
+                request,
+                "get_thumbnail",
+                comic_uuid=comic["uuid"],
+            ),
+            "target_url": url_path(
+                request,
+                "reader_view",
+                comic_uuid=comic["uuid"],
+            ),
+            "progress": {
+                "current": comic.get("current_page"),
+                "total": comic.get("page_count"),
+            },
+        }
+        for comic in comics
+    ]
