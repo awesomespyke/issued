@@ -264,6 +264,18 @@ def reader_view(
                 )
         raise HTTPException(status_code=404, detail="Comic not found")
 
+    if comic.get("format") == "epub":
+        return templates.TemplateResponse(
+            request,
+            "epub-reader.html",
+            {
+                "title": f"{comic['filename']} - {_library_title()}",
+                "comic": comic,
+                "comic_uuid": comic_uuid,
+                "reader_auth_enabled": _reader_auth_enabled(),
+            },
+        )
+
     page_count = comic["page_count"] or 1
     with db_connection() as conn:
         initial_page = 1 if start else repo.get_initial_page(conn, comic_uuid, page_count)

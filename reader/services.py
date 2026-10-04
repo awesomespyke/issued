@@ -38,7 +38,7 @@ def get_comic_by_uuid(comic_uuid: str) -> Optional[dict]:
     config = get_config()
     with db_connection() as conn:
         cur = conn.execute(
-            "SELECT path, page_count, filename FROM comics WHERE uuid = ?",
+            "SELECT path, page_count, filename, format FROM comics WHERE uuid = ?",
             (comic_uuid,),
         )
         row = cur.fetchone()
@@ -62,6 +62,7 @@ def get_comic_by_uuid(comic_uuid: str) -> Optional[dict]:
         "path": abs_path,
         "page_count": page_count,
         "filename": row["filename"],
+        "format": row["format"],
     }
 
 

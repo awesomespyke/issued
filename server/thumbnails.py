@@ -56,6 +56,55 @@ def _save_thumbnail(
         im.save(thumb_path, format="WEBP", quality=quality)
 
 
+def generate_thumbnail_for_epub(
+    comic_uuid: str,
+    epub_path: Path,
+    config: IssuedConfig,
+    repo: Repository = None,
+) -> bool:
+    """Generate a thumbnail from an EPUB's embedded cover."""
+    from .epub import read_epub_cover
+
+    local_session = None
+    if repo is None:
+        local_session = Session(get_engine())
+        repo = Repository(local_session, config.library_path)
+
+    try:
+        if not epub_path.exists():
+            return False
+
+        cover = read_epub_cover(epub_path)
+        if not cover:
+            return False
+
+        img_bytes, _media_type = cover
+        thumb_path = config.thumbnails_dir / f"{comic_uuid}.webp"
+
+        try:
+            _save_thumbnail(
+                img_bytes,
+                thumb_path,
+                config.thumbnails.width,
+                config.thumbnails.height,
+                config.thumbnails.quality,
+            )
+        except Exception as exc:
+            logger.error(
+                f"Failed to save EPUB thumbnail for {epub_path.name}: {exc}"
+            )
+            return False
+
+        comic = repo.get_comic_by_uuid(comic_uuid)
+        if comic and comic.id is not None:
+            repo.set_thumbnail_generated(comic.id, True)
+            repo.commit()
+
+        return True
+    finally:
+        if local_session:
+            local_session.close()
+
 def generate_thumbnail_for_comic(
     comic_uuid: str,
     comic_path: Path,

@@ -23,17 +23,20 @@ from .archive import ComicFormat, detect_archive_format, get_archive
 from .comicinfo import ComicMetadataUpdate, read_comicinfo_from_archive
 from .config import IssuedConfig
 from .database import get_engine, init_db
+from .epub import read_epub_metadata
 from .logging_config import get_logger
 from .models import Comic, Folder
 from .path_utils import to_absolute, to_relative
 from .repository import Repository
-from .thumbnails import generate_thumbnail_for_comic
+from .thumbnails import generate_thumbnail_for_comic, generate_thumbnail_for_epub
 from .utils import delete_thumbnails, short_path
 
 logger = get_logger(__name__)
 
 
 COMIC_EXTENSIONS = {".cbz", ".cbr", ".cb7", ".pdf"}
+BOOK_EXTENSIONS = {".epub"}
+LIBRARY_EXTENSIONS = COMIC_EXTENSIONS | BOOK_EXTENSIONS
 LIBRARY_WAIT_INTERVAL = 5.0
 
 
@@ -55,6 +58,11 @@ def _path_natural_sort_key(path: Path) -> list[object]:
     for part in path.parts:
         key.extend(_natural_sort_key(part))
     return key
+
+
+def is_library_file(path: Path) -> bool:
+    """Return True if the path looks like a supported library publication."""
+    return path.suffix.lower() in LIBRARY_EXTENSIONS
 
 
 def is_comic_file(path: Path) -> bool:
@@ -146,7 +154,7 @@ def walk_library(
             dir_path / f
             for f in sorted_filenames
             if not _should_ignore(f, ignore_patterns)
-            and is_comic_file(Path(f))
+            and is_library_file(Path(f))
         ]
         yield dir_path, comic_files
 
@@ -210,6 +218,113 @@ def _should_skip_comic(
     return True
 
 
+def process_epub(
+    epub_path: Path,
+    folder_id: int,
+    config: IssuedConfig,
+    repo: Repository,
+    force: bool,
+) -> tuple[Optional[str], bool, bool, bool]:
+    """Process a single EPUB publication."""
+    try:
+        stat = epub_path.stat()
+    except (FileNotFoundError, PermissionError) as exc:
+        logger.error(f"Unable to stat {epub_path.name}: {exc}")
+        return None, False, True, False
+
+    file_mtime = datetime.fromtimestamp(stat.st_mtime)
+    file_size = stat.st_size
+
+    comic_in_db = repo.get_comic_by_path(epub_path)
+    existing = comic_in_db is not None
+
+    metadata = read_epub_metadata(epub_path)
+
+    if not metadata:
+        logger.error(f"Invalid or unreadable EPUB: {epub_path.name}")
+        return None, existing, True, False
+
+    if (
+        not force
+        and comic_in_db
+        and comic_in_db.file_modified_at == file_mtime
+        and comic_in_db.format == "epub"
+        and comic_in_db.metadata_rel
+    ):
+        return None, existing, True, False
+
+    thumb_gen = comic_in_db.thumbnail_generated if comic_in_db else False
+
+    comic = repo.upsert_comic(
+        folder_id=folder_id,
+        path=epub_path,
+        filename=epub_path.name,
+        fmt="epub",
+        file_size=file_size,
+        page_count=0,
+        file_modified_at=file_mtime,
+        thumbnail_generated=thumb_gen,
+    )
+
+    thumb_success = generate_thumbnail_for_epub(
+        comic.uuid,
+        epub_path,
+        config,
+        repo,
+    )
+
+    contributors = metadata.get("contributors") or []
+    writer = ", ".join(
+        contributor["name"]
+        for contributor in contributors
+        if contributor.get("name")
+        and contributor.get("role") in (None, "", "aut")
+    ) or None
+
+    issue_number = None
+    series_index = metadata.get("series_index")
+
+    if series_index:
+        try:
+            number = float(series_index)
+            if number.is_integer():
+                issue_number = int(number)
+        except (TypeError, ValueError):
+            pass
+
+    year = None
+    month = None
+    date = metadata.get("date")
+
+    if date:
+        match = re.match(r"^(\d{4})(?:-(\d{2}))?", date)
+        if match:
+            parsed_year = int(match.group(1))
+            if 1000 <= parsed_year <= 2100:
+                year = parsed_year
+                if match.group(2):
+                    parsed_month = int(match.group(2))
+                    if 1 <= parsed_month <= 12:
+                        month = parsed_month
+
+    payload = ComicMetadataUpdate(
+        title=metadata.get("title") or epub_path.stem,
+        series=metadata.get("series"),
+        issue_number=issue_number,
+        publisher=metadata.get("publisher"),
+        year=year,
+        month=month,
+        writer=writer,
+        language_iso=metadata.get("language"),
+    )
+
+    repo.sync_comic_metadata(comic.id, payload)
+    repo.commit()
+
+    logger.debug(f"EPUB: {epub_path.name}")
+
+    return comic.uuid, existing, False, thumb_success
+
 def process_comic(
     comic_path: Path,
     folder_id: int,
@@ -224,7 +339,7 @@ def process_comic(
     try:
         stat = comic_path.stat()
     except (FileNotFoundError, PermissionError) as exc:
-        logger.error(f"âœ— {comic_path.name} - Unable to stat: {exc}")
+        logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {comic_path.name} - Unable to stat: {exc}")
         return None, False, True, False
 
     file_mtime = datetime.fromtimestamp(stat.st_mtime)
@@ -237,7 +352,7 @@ def process_comic(
     try:
         detected_format = detect_archive_format(comic_path)
     except Exception as exc:
-        logger.error(f"âœ— {comic_path.name} - CORRUPT: {exc}")
+        logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {comic_path.name} - CORRUPT: {exc}")
 
         if existing:
             deleted_uuids = repo.delete_comic_by_path(comic_path)
@@ -254,7 +369,7 @@ def process_comic(
     try:
         page_count = validate_and_count_pages(comic_path, detected_format)
     except Exception as exc:
-        logger.error(f"âœ— {comic_path.name} - CORRUPT: {exc}")
+        logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {comic_path.name} - CORRUPT: {exc}")
         
         if existing:
             deleted_uuids = repo.delete_comic_by_path(comic_path)
@@ -319,7 +434,7 @@ def process_comic(
     repo.commit()
 
     # Log with inline status
-    thumb_status = "âœ“" if thumb_success else "âœ—"
+    thumb_status = "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“" if thumb_success else "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â"
     logger.debug(f"{thumb_status} {comic_path.name} ({page_count} pages)")
 
     return comic.uuid, existing, False, thumb_success
@@ -408,7 +523,7 @@ def delete_path(path: Path, config: IssuedConfig) -> None:
                 logger.info(f"[-] Removed: {path.name}")
                 
         except Exception as e:
-            logger.error(f"âœ— Failed to delete {path.name}: {e}")
+            logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Failed to delete {path.name}: {e}")
 
 
 def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
@@ -436,7 +551,7 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                 repo.commit()
                 
                 dest_rel = dest_path.relative_to(base_path)
-                logger.info(f"[â†’] Moved folder: {src_path.name} â†’ {dest_rel}")
+                logger.info(f"[ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢] Moved folder: {src_path.name} ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ {dest_rel}")
                 
             else:
                 # File moved
@@ -455,13 +570,13 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                     session.add(comic)
                     repo.commit()
 
-                    logger.info(f"[â†’] Moved: {src_path.name} â†’ {dest_path.name}")
+                    logger.info(f"[ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢] Moved: {src_path.name} ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ {dest_path.name}")
                 else:
                     # Treat as new if not found
                     process_comic(dest_path, repo.get_or_create_folder(dest_path.parent).id, config, repo, False)
 
         except Exception as e:
-            logger.error(f"âœ— Failed to move {src_path.name}: {e}")
+            logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Failed to move {src_path.name}: {e}")
 
 
 def scan_library(
@@ -513,9 +628,14 @@ def scan_library(
             for comic_path in comic_files:
                 processed_paths.add(comic_path.resolve())
                 
-                comic_uuid, was_existing, should_skip, thumb_gen = process_comic(
-                    comic_path, folder.id, config, repo, force
-                )
+                if comic_path.suffix.lower() == ".epub":
+                    comic_uuid, was_existing, should_skip, thumb_gen = process_epub(
+                        comic_path, folder.id, config, repo, force
+                    )
+                else:
+                    comic_uuid, was_existing, should_skip, thumb_gen = process_comic(
+                        comic_path, folder.id, config, repo, force
+                    )
                 
                 if should_skip:
                     stats["skipped"] += 1

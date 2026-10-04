@@ -53,6 +53,34 @@ def api_comic_info(comic_uuid: str):
     return {"title": comic["filename"], "page_count": comic["page_count"]}
 
 
+@router.get("/api/comic/{comic_uuid}/file")
+def api_comic_file(comic_uuid: str):
+    """Return the original EPUB file for the reflowable-text reader."""
+    comic = services.get_comic_by_uuid(comic_uuid)
+
+    if not comic:
+        raise HTTPException(status_code=404, detail="Publication not found")
+
+    if comic.get("format") != "epub":
+        raise HTTPException(
+            status_code=400,
+            detail="Raw file endpoint is only available for EPUB publications",
+        )
+
+    try:
+        data = comic["path"].read_bytes()
+    except OSError:
+        raise HTTPException(status_code=404, detail="Publication file not found")
+
+    return Response(
+        content=data,
+        media_type="application/epub+zip",
+        headers={
+            "Content-Disposition": f'inline; filename="{comic["filename"]}"',
+        },
+    )
+
+
 @router.get("/api/comic/{comic_uuid}/navigation")
 def api_comic_navigation(request: Request, comic_uuid: str, context: str = "series"):
     """Return reader navigation independently from progress persistence."""
