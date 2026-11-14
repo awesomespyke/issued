@@ -98,11 +98,11 @@
 
   {% include 'partials/last-added.html' %}
 
+  {% include 'partials/folder-grid.html' %}
+
   {% if library_entries is defined %}
   {% include 'partials/library-grid.html' %}
   {% endif %}
-
-  {% include 'partials/folder-grid.html' %}
 
   {% if comics or grouped_comics %}
   {% include 'partials/comics-section.html' %}

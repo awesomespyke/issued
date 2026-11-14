@@ -108,13 +108,24 @@ def browse_root(request: Request):
             show_explicit=show_explicit,
         )
 
+        # Issued stores the mounted library itself as an artificial root folder.
+        # Its direct children are the reader-facing Collections.
+        root_folders = repo.get_top_folders(conn)
+        collections = []
+        if len(root_folders) == 1:
+            collections = repo.get_subfolders_with_item_count(
+                conn,
+                root_folders[0]["id"],
+                show_explicit=show_explicit,
+            )
+
     return templates.TemplateResponse(
         request,
         "browser.html",
         {
             "title": _library_title(),
             "breadcrumbs": [],
-            "folders": [],
+            "folders": collections,
             "comics": [],
             "grouped_comics": [],
             "library_entries": library_entries,
