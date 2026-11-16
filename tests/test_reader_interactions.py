@@ -83,7 +83,7 @@ def test_reader_mobile_toolbar_reuses_actions_and_has_accessible_navigation():
     assert template.count('id="reader-tags-wrap"') == 1
     assert template.count('id="btn-spread"') == 1
     assert template.count('id="btn-cover-sep"') == 1
-    assert "Tap edges to turn · Double-tap to zoom" in template
+    assert "Comic page; tap near an edge to navigate, double-tap the center to zoom" in template
 
 
 def test_reader_mobile_styles_are_scoped_and_edge_to_edge():

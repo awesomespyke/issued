@@ -96,7 +96,10 @@ import {
   const setSpinner = (on) => spinner?.classList.toggle('visible', on);
 
   const setControlsVisible = (visible) => {
-    controlEls.forEach(el => el?.classList.toggle('hidden', !visible));
+    controlEls.forEach(el => {
+      el?.classList.toggle('hidden', !visible);
+      if (el) el.inert = !visible;
+    });
     reader.classList.toggle('cursor-hidden', !visible);
   };
 
@@ -343,14 +346,26 @@ import {
     }
   };
 
+  const controlsHaveFocus = () =>
+    controlEls.some(el => el?.contains(document.activeElement));
+
   const showControls = () => {
-    if (!document.fullscreenElement) return;
     setControlsVisible(true);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      if (document.fullscreenElement) setControlsVisible(false);
+      if (!mobileActionsOpen && !controlsHaveFocus()) {
+        setControlsVisible(false);
+      }
     }, 3000);
   };
+
+  reader.addEventListener('focusin', showControls);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' && controlEls.some(el => el?.classList.contains('hidden'))) {
+      showControls();
+    }
+  });
 
   fsBtn.addEventListener('click', toggleFullscreen);
   actionsToggle?.addEventListener('click', (event) => {
@@ -368,21 +383,16 @@ import {
     closeMobileActions();
     fsIconEnter.classList.toggle('hidden', !!document.fullscreenElement);
     fsIconExit.classList.toggle('hidden', !document.fullscreenElement);
-    if (document.fullscreenElement) {
-      showControls();
-    } else {
-      setControlsVisible(true);
-      clearTimeout(hideTimer);
-    }
+    showControls();
   });
 
   // On touch screens a tap is the only way to bring the toolbars back once they hide.
   const toggleControlsFromTap = () => {
-    if (!document.fullscreenElement) return;
     if (controlEls.some(el => el?.classList.contains('hidden'))) {
       showControls();
     } else {
       clearTimeout(hideTimer);
+      closeMobileActions();
       setControlsVisible(false);
     }
   };
@@ -429,6 +439,7 @@ import {
 
   syncMobileActionsLayout();
   updateBtnStates();
+  showControls();
 
   if (img && spinner) {
     setSpinner(true);

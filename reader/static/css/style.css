@@ -970,3 +970,134 @@ html[data-theme="dark"] .swal2-html-container {
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
 }
+
+/* SpykeSpace immersive comic reading surface */
+.reader-page {
+  overflow: hidden;
+  background: #111827;
+}
+
+.reader-page .site-header {
+  display: none;
+}
+
+.reader-page .site-main.layout-container {
+  width: 100%;
+  max-width: none !important;
+  height: 100dvh;
+  padding: 0 !important;
+  margin: 0;
+}
+
+.reader-page .reader {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reader-page .reader-image-wrap {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.reader-page .reader-pages {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.reader-page .reader-pages img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.reader-page .reader-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+}
+
+.reader-page .reader-navigation {
+  position: absolute;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+}
+
+.reader-page .reader-hints {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+}
+
+/* Immersive reader finishing rules */
+.reader-page .reader-image-wrap {
+  min-width: 0;
+  min-height: 0;
+}
+
+.reader-page .reader-controls.hidden {
+  display: block !important;
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-page .reader-navigation.hidden {
+  display: flex !important;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-page .reader-hints.hidden {
+  display: block !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-page .reader-controls,
+.reader-page .reader-navigation,
+.reader-page .reader-hints {
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+
+.reader-page #reader-series-end:not(.hidden) {
+  position: absolute;
+  z-index: 25;
+  top: 50%;
+  left: 50%;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-page .reader-controls,
+  .reader-page .reader-navigation,
+  .reader-page .reader-hints {
+    transition: none !important;
+  }
+}
