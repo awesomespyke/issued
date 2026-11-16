@@ -1,15 +1,12 @@
-/* Canonical SpykeSpace shell: mirror Messages visual tokens. */
+/* SpykeSpace Library shell; colors supplied by spyke-foundation.css. */
 body.spykespace-library {
-  --chat-bg:#f4f7fc;--chat-header:#eaf0fa;--chat-bubble:#dceafe;
-  --chat-ink:#152943;--chat-muted:#526782;
-  --chat-line:rgba(40,80,135,.16);--chat-accent:#235eb4;
-  background:var(--chat-bg);color:var(--chat-ink);color-scheme:light;
+  --chat-bg:var(--spyke-bg);--chat-header:var(--spyke-header);--chat-bubble:var(--spyke-bubble);
+  --chat-ink:var(--spyke-ink);--chat-muted:var(--spyke-muted);
+  --chat-line:var(--spyke-line);--chat-accent:var(--spyke-accent);
+  background:var(--chat-bg);color:var(--chat-ink);color-scheme:light;
 }
 html[data-theme="dark"] body.spykespace-library {
-  --chat-bg:#101827;--chat-header:#17243a;--chat-bubble:#223e65;
-  --chat-ink:#edf4ff;--chat-muted:#b4c4dc;
-  --chat-line:rgba(200,220,255,.15);--chat-accent:#9dc4ff;
-  background:var(--chat-bg);color:var(--chat-ink);color-scheme:dark;
+  color-scheme:dark;
 }
 body.spykespace-library .spykespace-shell-header {
   position:relative;z-index:30;padding:0;background:var(--chat-header);
