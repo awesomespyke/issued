@@ -50,7 +50,7 @@ body.spykespace-library .spykespace-shell-header {
 .spykespace-navigation-panel a:hover,.spykespace-navigation-panel a:focus-visible {background:rgba(128,128,128,.12);transform:translateY(-2px);}
 .spykespace-navigation-panel a[aria-current="page"] {color:var(--chat-accent);background:rgba(128,128,128,.10);}
 .spykespace-navigation-panel svg {width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
-.spykespace-navigation-panel span {font-size:11px;font-weight:500;}
+.spykespace-navigation-panel span {font-size:var(--spyke-nav-label-size);font-weight:500;}
 .spykespace-shell-theme {flex:none;}
 .spykespace-shell-theme-button {
   display:grid;place-items:center;width:36px;height:36px;padding:0;
