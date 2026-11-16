@@ -43,23 +43,10 @@ def _comic_reader_path(
     if folder_id is not None:
         query.append(f"series={folder_id}")
 
-    if start_from_beginning or comic.get("is_completed"):
+    if start_from_beginning:
         query.append("start=1")
 
     return f"{path}?{'&'.join(query)}" if query else path
-
-
-def _series_continue_context(request: Request, conn, folder_id: int) -> dict:
-    state = series.get_continue_series(conn, folder_id)
-    target = state.get("target")
-    if target:
-        state["target_url"] = _comic_reader_path(
-            request,
-            target,
-            folder_id,
-            start_from_beginning=not state["resume"],
-        )
-    return state
 
 
 def _series_navigation_context(request: Request, conn, comic_uuid: str) -> dict | None:
@@ -102,11 +89,7 @@ def browse_root(request: Request):
             12,
             show_explicit=show_explicit,
         )
-        continue_reading = repo.get_continue_reading_comics(
-            conn,
-            12,
-            show_explicit=show_explicit,
-        )
+
 
         # Issued stores the mounted library itself as an artificial root folder.
         # Its direct children are the reader-facing Collections.
@@ -132,11 +115,10 @@ def browse_root(request: Request):
             "is_search": False,
             "show_last_added": False,
             "last_added_comics": [],
-            "continue_reading_comics": continue_reading,
+            "continue_reading_comics": [],
             "homepage_tags": popular_tags,
             "reader_auth_enabled": _reader_auth_enabled(),
             "folder_id": None,
-            "series_continue": None,
             "is_leaf": False,
         },
     )
@@ -215,11 +197,17 @@ def browse_folder(request: Request, folder_id: int):
         comics = repo.get_comics_in_folder(conn, folder_id, show_explicit=_show_explicit(request))
         breadcrumbs = repo.get_breadcrumbs_for_folder(conn, folder_id)
         is_leaf = repo.folder_is_leaf(conn, folder_id)
-        series_continue = (
-            _series_continue_context(request, conn, folder_id)
-            if is_leaf
-            else None
-        )
+        series_comics = [
+            {
+                "uuid": comic["uuid"],
+                "filename": comic["filename"],
+                "page_count": comic["page_count"] or 1,
+                "target_url": request.url_for(
+                    "reader_view", comic_uuid=comic["uuid"]
+                ).path,
+            }
+            for comic in series._ordered(comics)
+        ] if is_leaf else []
 
     return templates.TemplateResponse(
         request,
@@ -236,7 +224,7 @@ def browse_folder(request: Request, folder_id: int):
             "continue_reading_comics": [],
             "reader_auth_enabled": _reader_auth_enabled(),
             "folder_id": folder_id,
-            "series_continue": series_continue,
+            "series_comics": series_comics,
             "is_leaf": is_leaf,
         },
     )
@@ -289,13 +277,12 @@ def reader_view(
 
     page_count = comic["page_count"] or 1
     with db_connection() as conn:
-        initial_page = 1 if start else repo.get_initial_page(conn, comic_uuid, page_count)
+        initial_page = 1  # Browser-local progress determines the opening page.
         folder_id = repo.get_folder_id_for_comic(conn, comic_uuid)
         breadcrumbs = repo.get_breadcrumbs_for_folder(conn, folder_id) if folder_id else []
         metadata = repo.get_metadata(conn, comic_uuid)
         issue_title = (metadata or {}).get("title")
         issue_number = (metadata or {}).get("issue_number")
-        progress = repo.get_progress(conn, comic_uuid)
         series_navigation = _series_navigation_context(request, conn, comic_uuid)
 
     return templates.TemplateResponse(
@@ -310,7 +297,7 @@ def reader_view(
             "issue_number": issue_number,
             "page_count": page_count,
             "initial_page": initial_page,
-            "was_completed": bool((progress or {}).get("is_completed")),
+            "was_completed": False,
             "series_navigation": series_navigation,
             "reader_auth_enabled": _reader_auth_enabled(),
         },

@@ -107,8 +107,7 @@ def api_comic_navigation(request: Request, comic_uuid: str, context: str = "seri
         comic = navigation[direction]
         if comic:
             path = request.url_for("reader_view", comic_uuid=comic["uuid"]).path
-            if comic["is_completed"]:
-                path += "?start=1"
+
             comic["reader_url"] = path
             comic["thumbnail_url"] = request.url_for(
                 "get_thumbnail", comic_uuid=comic["uuid"]

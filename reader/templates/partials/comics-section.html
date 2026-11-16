@@ -49,10 +49,10 @@
 
         <td class="py-2 pr-3 text-center">
           <button type="button"
-            class="comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition {% if c.get('is_completed') %}bg-violet-600 text-white{% else %}bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700{% endif %}"
-            data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if c.get('is_completed') else 'false' }}"
-            title="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}"
-            aria-label="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
+            class="comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition {% if false %}bg-violet-600 text-white{% else %}bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700{% endif %}"
+            data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if false else 'false' }}"
+            title="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}"
+            aria-label="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}">
             <i data-lucide="check" class="h-4 w-4"></i>
           </button>
         </td>
@@ -73,8 +73,7 @@
     </h2>
     <div class="flex items-center gap-2">
       {% if comics and not is_search and folder_id %}
-      <button type="button" hx-post="/reader/api/folder/{{ folder_id }}/complete-all" hx-target="#comics-section"
-        hx-swap="outerHTML"
+      <button type="button"
         class="complete-all-btn flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700 transition hover:bg-violet-100 active:scale-95">
         <i data-lucide="check-circle" class="h-4 w-4"></i>
         Complete all
@@ -111,10 +110,10 @@
           class="comic-card overflow-hidden rounded-2xl shadow-lg transition-all hover:shadow-2xl hover:-translate-y-1 bg-white">
           <div class="comic-cover relative aspect-[2/3] w-full">
             <button type="button"
-              class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if c.get('is_completed') %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
-              data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if c.get('is_completed') else 'false' }}"
-              title="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}"
-              aria-label="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
+              class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if false %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
+              data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if false else 'false' }}"
+              title="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}"
+              aria-label="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}">
               <i data-lucide="check" class="h-4 w-4"></i>
             </button>
             <a href="{{ url_path(request, 'reader_view', comic_uuid=c.uuid) }}" class="block h-full w-full">
@@ -153,10 +152,10 @@
         class="comic-card overflow-hidden rounded-2xl shadow-lg transition-all hover:shadow-2xl hover:-translate-y-1 bg-white">
         <div class="comic-cover relative aspect-[2/3] w-full">
           <button type="button"
-            class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if c.get('is_completed') %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
-            data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if c.get('is_completed') else 'false' }}"
-            title="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}"
-            aria-label="{% if c.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
+            class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if false %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
+            data-comic-uuid="{{ c.uuid }}" data-is-completed="{{ 'true' if false else 'false' }}"
+            title="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}"
+            aria-label="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}">
             <i data-lucide="check" class="h-4 w-4"></i>
           </button>
           <a href="{{ url_path(request, 'reader_view', comic_uuid=c.uuid) }}" class="block h-full w-full">

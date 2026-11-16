@@ -1,3 +1,5 @@
+import { getProgress, listProgress, saveProgress as saveLocalProgress } from './reading-progress.js';
+
 /**
  * Issued web browser - htmx events, toasts, and view controls
  */
@@ -97,110 +99,266 @@
 
 
 
-  // --- Continue reading counter ---
+  // --- Browser-local Continue Reading ---
+  const shelf = document.getElementById('local-continue-reading');
+  const shelfItems = document.getElementById('local-continue-reading-items');
+  const shelfCount = document.getElementById('continue-reading-count');
 
-  document.addEventListener('htmx:afterRequest', (evt) => {
-    if (!evt.detail.elt?.classList?.contains('continue-reading-remove')) return;
-    setTimeout(() => {
-      const countEl = document.getElementById('continue-reading-count');
-      if (!countEl) return;
-      const remaining = document.querySelectorAll('.continue-reading-item').length;
-      countEl.textContent = remaining;
-      if (remaining === 0) countEl.closest('details')?.remove();
-    }, 350);
-  });
+  const renderReadingShelf = async () => {
+    if (!shelf || !shelfItems || !shelfCount) return;
 
-  // --- Complete all comics ---
+    const candidates = listProgress()
+      .filter(record =>
+        !record.completed &&
+        !record.hiddenFromContinue &&
+        Number(record.lastReadAt) > 0
+      )
+      .slice(0, 50);
 
-  document.addEventListener('htmx:afterSwap', (evt) => {
-    const triggerEl = evt.detail?.requestConfig?.elt;
-    const swapTarget = evt.detail?.target;
-    if (!triggerEl?.classList?.contains('complete-all-btn')) return;
-    if (swapTarget?.id !== 'comics-section') return;
-
-    if (window.lucide) {
-      window.lucide.createIcons();
-    }
-
-    toast('success', 'All comics marked as completed!', null, 3000);
-  });
-
-  const applyCompletedState = (btn, isCompleted) => {
-    btn.dataset.isCompleted = isCompleted ? 'true' : 'false';
-    btn.title = isCompleted ? 'Mark as not completed' : 'Mark as completed';
-    btn.setAttribute('aria-label', btn.title);
-
-    btn.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i>';
-
-    if (btn.classList.contains('comic-completed-toggle-grid')) {
-      btn.className = `comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition ${isCompleted
-        ? 'bg-violet-600 text-white opacity-100'
-        : 'bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700'
-        }`;
+    if (!candidates.length) {
+      shelf.classList.add('hidden');
+      shelfItems.replaceChildren();
       return;
     }
 
-    btn.className = `comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition ${isCompleted
-      ? 'bg-violet-600 text-white'
-      : 'bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700'
-      }`;
-    if (window.lucide) {
-      window.lucide.createIcons();
+    try {
+      const params = new URLSearchParams({
+        uuids: candidates.map(record => record.uuid).join(',')
+      });
+      const response = await fetch(
+        `/reader/api/reading-shelf?${params}`,
+        { credentials: 'same-origin' }
+      );
+      if (!response.ok) throw new Error('Shelf lookup failed');
+
+      const catalog = new Map(
+        (await response.json()).map(comic => [comic.uuid, comic])
+      );
+      const visible = candidates
+        .filter(record => catalog.has(record.uuid))
+        .slice(0, 12);
+
+      const fragment = document.createDocumentFragment();
+
+      visible.forEach(record => {
+        const comic = catalog.get(record.uuid);
+        const li = document.createElement('li');
+        li.className = 'continue-reading-item group relative shrink-0 snap-start';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'block w-[110px] sm:w-[130px] relative';
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'absolute right-1 top-1 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white hover:bg-red-600';
+        remove.textContent = '×';
+        remove.title = 'Remove from Continue Reading';
+        remove.setAttribute('aria-label', remove.title);
+        remove.addEventListener('click', () => {
+          try {
+            saveLocalProgress(
+              record.uuid,
+              comic.page_count || Number.MAX_SAFE_INTEGER,
+              { hiddenFromContinue: true },
+              { touchReading: false }
+            );
+            renderReadingShelf();
+          } catch (_) {
+            scanToast('error', 'Could not remove comic', 'Check browser storage.');
+          }
+        });
+
+        const link = document.createElement('a');
+        link.href = comic.target_url;
+        link.className = 'block w-full overflow-hidden rounded-2xl bg-white shadow-lg transition hover:-translate-y-1';
+
+        const cover = document.createElement('div');
+        cover.className = 'relative';
+
+        const image = document.createElement('img');
+        image.src = comic.cover_url;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.className = 'aspect-[2/3] w-full object-cover';
+
+        const page = document.createElement('div');
+        page.className = 'absolute bottom-2 left-2 right-2 rounded-full bg-violet-600 px-2 py-1 text-center text-xs font-semibold text-white';
+        page.textContent = `Page ${record.currentPage}`;
+
+        cover.append(image, page);
+
+        const caption = document.createElement('div');
+        caption.className = 'bg-white p-2 text-center';
+
+        const title = document.createElement('span');
+        title.className = 'line-clamp-2 block text-xs font-medium text-gray-800';
+        title.textContent = comic.title +
+          (comic.issue_number != null ? ` #${comic.issue_number}` : '');
+
+        caption.append(title);
+        link.append(cover, caption);
+        wrapper.append(remove, link);
+        li.append(wrapper);
+        fragment.append(li);
+      });
+
+      shelfItems.replaceChildren(fragment);
+      shelfCount.textContent = String(visible.length);
+      shelf.classList.toggle('hidden', visible.length === 0);
+      if (window.lucide) window.lucide.createIcons();
+    } catch (_) {
+      shelf.classList.add('hidden');
+      scanToast('error', 'Continue Reading unavailable', 'Could not load the shelf.');
     }
   };
 
-  document.addEventListener('click', async (evt) => {
-    const toggleBtn = evt.target.closest('.comic-completed-toggle');
-    if (!toggleBtn) return;
+  renderReadingShelf();
+  // --- Browser-local Continue Series ---
+  const seriesData = document.getElementById('series-comics-data');
+  const seriesControl = document.getElementById('local-series-continue');
+
+  const renderSeriesContinue = () => {
+    if (!seriesData || !seriesControl) return;
+
+    let comics;
+    try {
+      comics = JSON.parse(seriesData.textContent);
+    } catch (_) {
+      console.warn('Unable to read series catalog.');
+      return;
+    }
+
+    if (!Array.isArray(comics) || !comics.length) {
+      seriesControl.replaceChildren();
+      return;
+    }
+
+    const pending = comics.map(comic => ({
+      comic,
+      progress: getProgress(comic.uuid, comic.page_count)
+    })).filter(entry => !entry.progress.completed);
+
+    seriesControl.replaceChildren();
+
+    if (!pending.length) {
+      const allRead = document.createElement('span');
+      allRead.className = 'inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700';
+      allRead.textContent = '✓ All read';
+      allRead.setAttribute('aria-label', 'All comics in this series are completed');
+      seriesControl.append(allRead);
+      return;
+    }
+
+    const started = pending.filter(entry =>
+      Number(entry.progress.lastReadAt) > 0 &&
+      Number(entry.progress.currentPage) > 1
+    );
+
+    const selected = started.length
+      ? started.reduce((latest, entry) =>
+          entry.progress.lastReadAt > latest.progress.lastReadAt
+            ? entry : latest
+        )
+      : pending[0];
+
+    const link = document.createElement('a');
+    link.className = 'inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 active:scale-[0.98] touch-manipulation';
+    link.href = selected.comic.target_url;
+    link.textContent = '▶ Continue series';
+    link.title = (started.length ? 'Resume ' : 'Start ') +
+      selected.comic.filename;
+    seriesControl.append(link);
+  };
+
+  renderSeriesContinue();
+  // --- Browser-local completion ---
+  const applyCompletedState = (btn, completed) => {
+    btn.dataset.isCompleted = String(completed);
+    btn.title = completed ? 'Mark as not completed' : 'Mark as completed';
+    btn.setAttribute('aria-label', btn.title);
+
+    const grid = btn.classList.contains('comic-completed-toggle-grid');
+    const base = grid
+      ? 'comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition '
+      : 'comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition ';
+
+    btn.className = base + (grid
+      ? completed
+        ? 'bg-violet-600 text-white opacity-100'
+        : 'bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700'
+      : completed
+        ? 'bg-violet-600 text-white'
+        : 'bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700');
+  };
+
+  const refreshCompletion = () => {
+    document.querySelectorAll('.comic-completed-toggle').forEach((btn) => {
+      const uuid = btn.dataset.comicUuid;
+      if (!uuid) return;
+
+      const pageCount = Number(btn.dataset.pageCount) || Number.MAX_SAFE_INTEGER;
+      applyCompletedState(btn, getProgress(uuid, pageCount).completed);
+    });
+
+    if (window.lucide) window.lucide.createIcons();
+    renderSeriesContinue();
+    renderReadingShelf();
+  };
+
+  document.addEventListener('click', (evt) => {
+    const btn = evt.target.closest('.comic-completed-toggle');
+    if (!btn) return;
 
     evt.preventDefault();
     evt.stopPropagation();
 
-    if (toggleBtn.dataset.loading === 'true') return;
-    const comicUuid = toggleBtn.dataset.comicUuid;
-    if (!comicUuid) return;
+    const uuid = btn.dataset.comicUuid;
+    if (!uuid) return;
 
-    toggleBtn.dataset.loading = 'true';
+    const pageCount = Number(btn.dataset.pageCount) || Number.MAX_SAFE_INTEGER;
 
     try {
-      let isCompleted;
-      const res = await fetch(`/reader/api/comic/${comicUuid}/completed/toggle`, {
-        method: 'POST',
-      });
-
-      if (res.status === 404) {
-        const progressRes = await fetch(`/reader/api/comic/${comicUuid}/progress`);
-        if (!progressRes.ok) throw new Error(progressRes.status);
-        const progressPayload = await progressRes.json();
-        const nextCompleted = !Boolean(progressPayload?.is_completed);
-        const nextPage = Number(progressPayload?.current_page) || 1;
-
-        const patchRes = await fetch(`/reader/api/comic/${comicUuid}/progress`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ current_page: nextPage, is_completed: nextCompleted }),
-        });
-        if (!patchRes.ok) throw new Error(patchRes.status);
-        isCompleted = nextCompleted;
-      } else {
-        if (!res.ok) throw new Error(res.status);
-        const payload = await res.json();
-        isCompleted = Boolean(payload?.is_completed);
-      }
-
-      document.querySelectorAll('.comic-completed-toggle').forEach((btn) => {
-        if (btn.dataset.comicUuid === comicUuid) {
-          applyCompletedState(btn, isCompleted);
-        }
-      });
-
-      if (window.lucide) {
-        window.lucide.createIcons();
-      }
-    } catch {
-      toast('error', 'An error occurred', 'Please try again.');
-    } finally {
-      toggleBtn.dataset.loading = 'false';
+      const previous = getProgress(uuid, pageCount);
+      saveLocalProgress(uuid, pageCount, {
+        completed: !previous.completed,
+      }, { touchReading: false });
+      refreshCompletion();
+    } catch (_) {
+      scanToast('error', 'Could not save completion', 'Check browser storage.');
     }
   });
+
+  document.addEventListener('click', (evt) => {
+    const button = evt.target.closest('.complete-all-btn');
+    if (!button) return;
+
+    evt.preventDefault();
+
+    const section = button.closest('#comics-section');
+    if (!section) return;
+
+    const comics = new Map();
+    section.querySelectorAll('.comic-completed-toggle').forEach((toggle) => {
+      const uuid = toggle.dataset.comicUuid;
+      if (!uuid) return;
+      comics.set(uuid, Number(toggle.dataset.pageCount) || Number.MAX_SAFE_INTEGER);
+    });
+
+    try {
+      comics.forEach((pageCount, uuid) => {
+        saveLocalProgress(uuid, pageCount, {
+          completed: true,
+        }, { touchReading: false });
+      });
+
+      refreshCompletion();
+      scanToast('success', 'Comics marked completed in this browser');
+    } catch (_) {
+      refreshCompletion();
+      scanToast('error', 'Some changes could not be saved', 'Check browser storage.');
+    }
+  });
+  refreshCompletion();
+
+  document.addEventListener('htmx:afterSwap', refreshCompletion);
 })();

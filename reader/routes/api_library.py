@@ -64,6 +64,50 @@ def api_read(request: Request):
     return shelf
 
 
+@router.get("/api/reading-shelf")
+def api_reading_shelf(request: Request, uuids: str = ""):
+    """Resolve browser-local reading UUIDs without consulting shared progress."""
+    requested = list(dict.fromkeys(
+        value.strip() for value in uuids.split(",") if value.strip()
+    ))
+    if len(requested) > 50:
+        raise HTTPException(status_code=400, detail="Too many comics requested")
+    if not requested:
+        return []
+
+    show_explicit = (
+        request.cookies.get("issued-show-explicit", "true").lower() != "false"
+    )
+    placeholders = ",".join("?" for _ in requested)
+    visibility = "1 = 1" if show_explicit else "COALESCE(m.age_rating, '') != 'X18+'"
+
+    with db_connection() as conn:
+        rows = conn.execute(
+            f"""SELECT c.uuid, c.filename, c.page_count,
+                       m.title, m.issue_number
+                FROM comics c
+                LEFT JOIN metadata m ON m.comic_id = c.id
+                WHERE c.uuid IN ({placeholders}) AND {visibility}""",
+            requested,
+        ).fetchall()
+
+    by_uuid = {row["uuid"]: dict(row) for row in rows}
+    return [
+        {
+            "uuid": uuid,
+            "title": by_uuid[uuid]["title"] or by_uuid[uuid]["filename"],
+            "issue_number": by_uuid[uuid]["issue_number"],
+            "page_count": by_uuid[uuid]["page_count"],
+            "cover_url": url_path(
+                request, "get_thumbnail", comic_uuid=uuid
+            ),
+            "target_url": url_path(
+                request, "reader_view", comic_uuid=uuid
+            ),
+        }
+        for uuid in requested if uuid in by_uuid
+    ]
+
 @router.post("/api/library/scan")
 def api_library_scan():
     """Trigger a manual library scan and return scan stats."""

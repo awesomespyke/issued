@@ -52,10 +52,10 @@
       <div class="comic-card h-full overflow-hidden rounded-2xl bg-white shadow-lg transition-all hover:-translate-y-1 hover:shadow-2xl">
         <div class="comic-cover relative aspect-[2/3] w-full">
           <button type="button"
-            class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if entry.get('is_completed') %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
+            class="comic-completed-toggle comic-completed-toggle-grid absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition {% if false %}bg-violet-600 text-white opacity-100{% else %}bg-gray-100 text-gray-400 opacity-0 group-hover:opacity-100 hover:bg-violet-100 hover:text-violet-700{% endif %}"
             data-comic-uuid="{{ entry.uuid }}"
-            data-is-completed="{{ 'true' if entry.get('is_completed') else 'false' }}"
-            title="{% if entry.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
+            data-is-completed="{{ 'true' if false else 'false' }}"
+            title="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}">
             <i data-lucide="check" class="h-4 w-4"></i>
           </button>
 
@@ -158,10 +158,10 @@
 
           <td class="py-2 pr-3 text-center">
             <button type="button"
-              class="comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition {% if entry.get('is_completed') %}bg-violet-600 text-white{% else %}bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700{% endif %}"
+              class="comic-completed-toggle comic-completed-toggle-table mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full transition {% if false %}bg-violet-600 text-white{% else %}bg-gray-100 text-gray-400 hover:bg-violet-100 hover:text-violet-700{% endif %}"
               data-comic-uuid="{{ entry.uuid }}"
-              data-is-completed="{{ 'true' if entry.get('is_completed') else 'false' }}"
-              title="{% if entry.get('is_completed') %}Mark as not completed{% else %}Mark as completed{% endif %}">
+              data-is-completed="{{ 'true' if false else 'false' }}"
+              title="{% if false %}Mark as not completed{% else %}Mark as completed{% endif %}">
               <i data-lucide="check" class="h-4 w-4"></i>
             </button>
           </td>

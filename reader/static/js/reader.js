@@ -1,3 +1,5 @@
+import { getProgress, saveProgress as saveLocalProgress } from './reading-progress.js';
+
 import {
   createReaderInteractions,
   MOBILE_READER_MEDIA_QUERY,
@@ -42,16 +44,10 @@ import {
 
   const comicUuid = reader.dataset.comicUuid;
   const pageCount = parseInt(reader.dataset.pageCount, 10) || 1;
-  const bookmarkKey = `spykespace:progress:v1:${comicUuid}`;
-
-  const getLocalBookmark = () => {
-    const saved = parseInt(localStorage.getItem(bookmarkKey), 10);
-    if (!Number.isInteger(saved) || saved < 1 || saved > pageCount) return 1;
-    return saved;
-  };
-
-  const initialPage = getLocalBookmark();
-  const wasCompleted = reader.dataset.wasCompleted === 'true';
+  const localProgress = getProgress(comicUuid, pageCount);
+  const startFromBeginning = new URLSearchParams(window.location.search).get('start') === '1';
+  const initialPage = startFromBeginning ? 1 : localProgress.currentPage;
+  const wasCompleted = localProgress.completed;
 
   let currentPage = initialPage;
   let lastVisiblePage = initialPage;
@@ -144,7 +140,7 @@ import {
 
   // --- Page navigation ---
 
-  const updatePage = (page) => {
+  const updatePage = (page, { initializing = false } = {}) => {
     if (page < 1 || page > pageCount || loading) return;
     interactions?.resetZoom({ animate: false });
     loading = true;
@@ -156,7 +152,7 @@ import {
 
     const rightPage = getRightPage(page);
     lastVisiblePage = rightPage ?? page;
-    if (lastVisiblePage >= pageCount) completed = true;
+    if (!initializing && lastVisiblePage >= pageCount) completed = true;
     let leftLoaded = false;
     let rightLoaded = !rightPage;
 
@@ -198,7 +194,7 @@ import {
     nextBtn.disabled = getNextPage() > pageCount;
     seriesEnd?.classList.toggle('hidden', lastVisiblePage < pageCount);
 
-    saveProgress(page, rightPage);
+    if (!initializing) saveProgress(page, rightPage);
   };
 
   const navigate = (delta) => updatePage(delta > 0 ? getNextPage() : getPrevPage());
@@ -207,30 +203,16 @@ import {
 
   const persistProgress = (lastVisible) => {
     try {
-      localStorage.setItem(bookmarkKey, String(lastVisible));
+      saveLocalProgress(comicUuid, pageCount, {
+        currentPage: lastVisible,
+        completed,
+      });
       progressError?.classList.add('hidden');
+      return true;
     } catch (_) {
       progressError?.classList.remove('hidden');
+      return false;
     }
-
-    fetch(`/reader/api/comic/${encodeURIComponent(comicUuid)}/progress`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        current_page: lastVisible,
-        is_completed: completed || lastVisible >= pageCount,
-      }),
-    })
-      .then((response) => {
-        if (!response.ok) {
-          console.error('Comic progress save failed:', response.status, response.statusText);
-        }
-      })
-      .catch((error) => {
-        console.error('Comic progress save failed:', error);
-      });
-
-    return true;
   };
 
   const saveProgress = (page, rightPage) => {
@@ -447,7 +429,17 @@ import {
     setTimeout(() => setSpinner(false), 3000);
   }
 
-  updatePage(initialPage);
+  updatePage(initialPage, { initializing: true });
+  try {
+    saveLocalProgress(comicUuid, pageCount, {
+      currentPage: initialPage,
+      completed,
+      hiddenFromContinue: false,
+    });
+    progressError?.classList.add('hidden');
+  } catch (_) {
+    progressError?.classList.remove('hidden');
+  }
   window.addEventListener('pagehide', () => {
     interactions?.destroy();
     mobileReaderQuery.removeEventListener('change', syncMobileActionsLayout);
