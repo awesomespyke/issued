@@ -1,10 +1,15 @@
 {% if library_entries %}
 <section class="mb-8" id="library-section">
   <div class="mb-4 flex items-center justify-between">
-    <h2 class="text-lg font-bold text-gray-800">
-      All Books
+    {% if request.url.path == url_path(request, 'browse_root') %}
+    <h1 class="text-lg font-bold text-gray-800">Library
+      <span class="ml-2 text-sm font-normal text-gray-500">({{ library_entries|length }})</span>
+    </h1>
+    {% else %}
+    <h2 class="text-lg font-bold text-gray-800">All Books
       <span class="ml-2 text-sm font-normal text-gray-500">({{ library_entries|length }})</span>
     </h2>
+    {% endif %}
 
     <div class="flex items-center gap-1 rounded-xl border border-violet-100 bg-white p-1 shadow-sm">
       <button type="button" id="view-grid-btn" title="Grid view"
