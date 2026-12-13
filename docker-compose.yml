@@ -1,18 +1,35 @@
 services:
   issued:
-    image: ghcr.io/metalogico/issued:latest
+    container_name: issued
+    image: issued-spyke:production
+    build:
+      context: .
     restart: unless-stopped
-
     ports:
-      - "8181:8181"
-
+      - "127.0.0.1:8181:8181"
     volumes:
-      # Comics library — mounted read-only from the host.
-      # Change the left side to the absolute path of your comics folder.
-      - /path/to/your/comics:/comics:ro
-
-      # Persistent data: config.ini, library.db, thumbnails/ all live here.
+      - "D:/Library/Books:/comics:ro"
       - issued_data:/app/data
+    networks:
+      - reading-room
+
+  reading-gate:
+    container_name: reading-gate
+    image: caddy:2.11.4
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      - reading-room
+    depends_on:
+      - issued
+
+networks:
+  reading-room:
+    external: true
 
 volumes:
   issued_data:
+    external: true
