@@ -122,7 +122,7 @@ def test_reader_page_uses_origin_relative_page_image_url(proxy_app, monkeypatch)
 
     assert response.status_code == 200
     assert 'src="/reader/api/comic/proxy-comic/page/1"' in response.text
-    assert 'src="/reader/static/js/reader.js"' in response.text
+    assert 'src="/reader/static/js/reader.js?v=2"' in response.text
     assert "reader-page" in response.text
     assert 'href="/reader/" class="reader-mobile-back"' in response.text
     assert "issued.internal:8181" not in response.text

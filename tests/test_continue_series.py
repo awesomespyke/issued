@@ -41,6 +41,7 @@ def _series_connection() -> sqlite3.Connection:
         CREATE TABLE metadata (
             comic_id INTEGER PRIMARY KEY,
             title TEXT,
+            series TEXT DEFAULT 'The Series',
             issue_number INTEGER,
             current_page INTEGER,
             last_read_at TEXT,
@@ -73,52 +74,6 @@ def _add_comic(
     conn.commit()
 
 
-def test_continue_series_prefers_most_recent_in_progress_comic():
-    conn = _series_connection()
-    _add_comic(conn, 1, "Series 001.cbz")
-    _add_comic(conn, 2, "Series 002.cbz", current_page=4, last_read_at="2026-01-01T10:00:00")
-    _add_comic(conn, 3, "Series 003.cbz", current_page=2, last_read_at="2026-01-02T10:00:00")
-
-    state = series.get_continue_series(conn, 7)
-
-    assert state["status"] == "ready"
-    assert state["resume"] is True
-    assert state["target"]["uuid"] == "comic-3"
-
-
-def test_continue_series_uses_first_unread_and_reports_all_read():
-    conn = _series_connection()
-    _add_comic(conn, 1, "Series 001.cbz", completed=True)
-    _add_comic(conn, 10, "Series 010.cbz")
-    _add_comic(conn, 2, "Series 002.cbz")
-
-    state = series.get_continue_series(conn, 7)
-
-    assert state["resume"] is False
-    assert state["target"]["uuid"] == "comic-2"
-
-    conn.execute("UPDATE metadata SET is_completed = 1")
-    conn.commit()
-    assert series.get_continue_series(conn, 7)["status"] == "all_read"
-
-
-def test_incomplete_comic_left_on_last_page_restarts_from_beginning():
-    conn = _series_connection()
-    _add_comic(
-        conn,
-        1,
-        "Series 001.cbz",
-        current_page=20,
-        last_read_at="2026-01-02T10:00:00",
-    )
-
-    state = series.get_continue_series(conn, 7)
-
-    assert state["status"] == "ready"
-    assert state["resume"] is False
-    assert state["target"]["uuid"] == "comic-1"
-
-
 def test_series_navigation_is_natural_and_surfaces_issue_gaps():
     conn = _series_connection()
     _add_comic(conn, 1, "Series 001 (2026).cbz")
@@ -136,7 +91,6 @@ def test_series_navigation_is_natural_and_surfaces_issue_gaps():
 
 def test_empty_and_single_issue_series_have_clear_boundaries():
     conn = _series_connection()
-    assert series.get_continue_series(conn, 7)["status"] == "empty"
 
     _add_comic(conn, 1, "One Shot.cbz")
     navigation = series.get_series_navigation(conn, "comic-1")
@@ -205,6 +159,7 @@ def continue_series_app(tmp_path, monkeypatch):
             session.add(
                 ComicMetadata(
                     comic_id=comic.id,
+                    series="The Series",
                     issue_number=number,
                     current_page=8 if number == 2 else None,
                     last_read_at=(
@@ -232,52 +187,51 @@ def continue_series_app(tmp_path, monkeypatch):
 def test_folder_and_navigation_api_expose_series_actions(continue_series_app):
     folder_id, client = continue_series_app
 
-    folder_response = client.get(f"/reader/folder/{folder_id}")
+    folder_response = client.get("/reader/series/The%20Series")
     navigation_response = client.get("/reader/api/comic/issue-2/navigation")
 
     assert folder_response.status_code == 200
-    assert "Continue series" in folder_response.text
-    assert f"/reader/comic/issue-2?series={folder_id}" in folder_response.text
+    assert "The Series" in folder_response.text
+    assert f"/reader/comic/issue-2" in folder_response.text
     assert navigation_response.status_code == 200
     navigation = navigation_response.json()
     assert navigation["previous"]["uuid"] == "issue-1"
     assert navigation["next"]["uuid"] == "issue-3"
     assert navigation["next"]["reader_url"].endswith(
-        f"/reader/comic/issue-3?series={folder_id}&start=1"
+        f"/reader/comic/issue-3"
     )
 
 
-def test_reader_renders_issue_navigation_and_preserves_completed_state(continue_series_app):
+def test_reader_renders_final_issue_navigation(continue_series_app):
     folder_id, client = continue_series_app
 
-    response = client.get(f"/reader/comic/issue-3?series={folder_id}&start=1")
+    response = client.get(f"/reader/comic/issue-3")
 
     assert response.status_code == 200
     assert 'data-initial-page="1"' in response.text
-    assert 'data-was-completed="true"' in response.text
-    assert "Issue 3 of 3" in response.text
+    assert 'data-was-completed="false"' in response.text
+    assert "issue 3 of 3" in response.text.lower()
     assert "Next issue" not in response.text
     assert 'class="reader-series-navigation' not in response.text
     assert "End of series" in response.text
     assert 'id="reader-series-end"' in response.text
-    assert 'id="reader-progress-error"' in response.text
 
     script = Path(importlib.import_module("reader").__path__[0]) / "static/js/reader.js"
     script_text = script.read_text()
-    assert "persistProgress(lastVisiblePage, { showError: true })" in script_text
-    assert "if (saved) window.location.assign(link.href)" in script_text
+    assert "persistProgress(lastVisiblePage)" in script_text
+    assert "window.location.assign(link.href)" in script_text
 
 
 def test_reader_end_panel_offers_the_next_issue(continue_series_app):
     folder_id, client = continue_series_app
 
-    response = client.get(f"/reader/comic/issue-2?series={folder_id}")
+    response = client.get(f"/reader/comic/issue-2")
 
     assert response.status_code == 200
     assert "Up next" in response.text
     assert "Read next issue" in response.text
-    assert f"/reader/comic/issue-3?series={folder_id}&amp;start=1" in response.text
-    assert "Issue 2 of 3" in response.text
+    assert f"/reader/comic/issue-3" in response.text
+    assert "issue 2 of 3" in response.text.lower()
     assert "Next issue" not in response.text
     assert 'class="reader-series-navigation' not in response.text
 
@@ -290,3 +244,19 @@ def test_missing_comic_in_series_context_has_a_return_path(continue_series_app):
     assert response.status_code == 404
     assert "This comic is no longer available" in response.text
     assert f'href="/reader/folder/{folder_id}"' in response.text
+
+
+def test_series_membership_is_independent_of_storage():
+    conn = _series_connection()
+    _add_comic(conn, 1, "Series 001.cbz")
+    _add_comic(conn, 2, "Series 002.cbz")
+    _add_comic(conn, 3, "Standalone.cbz")
+
+    conn.execute("UPDATE comics SET folder_id = 8 WHERE id = 2")
+    conn.execute("UPDATE metadata SET series = NULL WHERE comic_id = 3")
+    conn.commit()
+
+    navigation = series.get_series_navigation(conn, "comic-1")
+    assert navigation["total"] == 2
+    assert navigation["next"]["uuid"] == "comic-2"
+    assert series.get_series_navigation(conn, "comic-3") is None

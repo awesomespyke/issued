@@ -46,28 +46,6 @@ def _patch_db(tmp_path, monkeypatch):
     return db_file
 
 
-def _create_minimal_cbz(path: Path) -> None:
-    """Create a valid CBZ file with a tiny PNG image."""
-    img = Image.new("RGB", (10, 10), color="red")
-    img_bytes = io.BytesIO()
-    img.save(img_bytes, format="PNG")
-    img_bytes.seek(0)
-
-    with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("page001.png", img_bytes.read())
-
-
-def _make_config(tmp_library: Path) -> IssuedConfig:
-    return IssuedConfig(
-        library=LibraryConfig(path=tmp_library, name="Test Library"),
-        server=ServerConfig(),
-        thumbnails=ThumbnailConfig(),
-        scanner=ScannerConfig(),
-        monitoring=MonitoringConfig(),
-        reader_auth=ReaderAuthConfig(),
-    )
-
-
 def test_init_db_creates_schema(tmp_path, monkeypatch):
     # Point DB_PATH and engine to a temp file
     db_file = tmp_path / "library.db"
@@ -313,3 +291,131 @@ def test_serve_waits_before_scan_and_http(tmp_path, monkeypatch):
 
 
 
+
+
+def test_scanner_respects_bibliographic_series(tmp_path, monkeypatch):
+    lib = tmp_path / "lib"
+    collection = lib / "Collection"
+    collection.mkdir(parents=True)
+    db_file = _patch_db(tmp_path, monkeypatch)
+
+    standalone = collection / "Standalone.cbz"
+    issue = collection / "Issue.cbz"
+    _create_minimal_cbz(standalone)
+    _create_minimal_cbz(issue)
+
+    with zipfile.ZipFile(issue, "a") as zf:
+        zf.writestr(
+            "ComicInfo.xml",
+            "<ComicInfo><Series>Actual Series</Series><Number>1</Number></ComicInfo>",
+        )
+
+    scanner.scan_library(_make_config(lib), path=None, force=True)
+
+    with sqlite3.connect(db_file) as conn:
+        rows = dict(conn.execute("""
+            SELECT c.filename, m.series
+            FROM comics c
+            LEFT JOIN metadata m ON m.comic_id = c.id
+        """).fetchall())
+
+    assert rows == {
+        "Standalone.cbz": None,
+        "Issue.cbz": "Actual Series",
+    }
+
+
+def test_unreadable_publication_retains_identity(tmp_path, monkeypatch):
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    db_file = _patch_db(tmp_path, monkeypatch)
+    publication = lib / "Publication.cbz"
+    _create_minimal_cbz(publication)
+    config = _make_config(lib)
+
+    scanner.scan_library(config, path=None, force=True)
+
+    with sqlite3.connect(db_file) as conn:
+        original = conn.execute("SELECT id, uuid FROM comics").fetchone()
+
+    assert original is not None
+
+    publication.write_bytes(b"invalid archive")
+    scanner.scan_library(config, path=None, force=True)
+
+    with sqlite3.connect(db_file) as conn:
+        retained = conn.execute("SELECT id, uuid FROM comics").fetchall()
+
+    assert retained == [original]
+
+
+@pytest.mark.parametrize("extension", [".cbz", ".cbr", ".cb7", ".pdf", ".epub", ".EPUB"])
+def test_publication_dispatch(extension, monkeypatch):
+    calls = []
+
+    def comic(*args):
+        calls.append("comic")
+
+    def epub(*args):
+        calls.append("epub")
+
+    monkeypatch.setattr(scanner, "process_comic", comic)
+    monkeypatch.setattr(scanner, "process_epub", epub)
+
+    scanner.process_publication(
+        Path("Publication" + extension), 1, None, None, False
+    )
+
+    assert calls == ["epub" if extension.lower() == ".epub" else "comic"]
+
+
+def test_epub_lifecycle_preserves_identity(tmp_path, monkeypatch):
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    db_file = _patch_db(tmp_path, monkeypatch)
+    config = _make_config(lib)
+    source = lib / "Book.epub"
+
+    with zipfile.ZipFile(source, "w") as zf:
+        zf.writestr("mimetype", "application/epub+zip")
+        zf.writestr("META-INF/container.xml", """
+            <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                <rootfiles><rootfile full-path="content.opf"/></rootfiles>
+            </container>
+        """)
+        zf.writestr("content.opf", """
+            <package xmlns="http://www.idpf.org/2007/opf">
+                <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>Test Book</dc:title>
+                    <dc:creator>Test Author</dc:creator>
+                </metadata>
+            </package>
+        """)
+
+    scanner.scan_library(config, path=None, force=True)
+
+    def holdings():
+        with sqlite3.connect(db_file) as conn:
+            return conn.execute("""
+                SELECT c.uuid, c.path, m.title
+                FROM comics c JOIN metadata m ON m.comic_id = c.id
+            """).fetchall()
+
+    original = holdings()
+    assert len(original) == 1
+    uuid = original[0][0]
+    assert original == [(uuid, "Book.epub", "Test Book")]
+
+    destination = lib / "Literature" / "Book.epub"
+    destination.parent.mkdir()
+    source.rename(destination)
+    scanner.move_path(source, destination, config)
+
+    assert holdings() == [(uuid, "Literature/Book.epub", "Test Book")]
+
+    scanner.scan_library(config, path=None, force=True)
+    assert holdings() == [(uuid, "Literature/Book.epub", "Test Book")]
+
+    destination.unlink()
+    scanner.delete_path(destination, config)
+    assert holdings() == []

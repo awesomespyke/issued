@@ -51,7 +51,7 @@ class Comic(ComicBase, table=True):
 
 class ComicMetadataBase(SQLModel):
     title: Optional[str] = None
-    series: Optional[str] = None  # Embedded ComicInfo Series; leaf folder name may be used as fallback
+    series: Optional[str] = None  # Bibliographic series from publication metadata
     issue_number: Optional[int] = None
     publisher: Optional[str] = None
     year: Optional[int] = None

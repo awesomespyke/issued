@@ -2,7 +2,7 @@
 
 Reads ComicInfo.xml from inside CBZ/CBR/PDF comic files and extracts metadata.
 For PDFs, ComicInfo.xml is generated from PDF metadata properties.
-Embedded <Series> metadata is authoritative; the scanner may use the leaf folder name as a fallback.
+Embedded <Series> metadata is authoritative.
 """
 
 from __future__ import annotations
@@ -15,13 +15,14 @@ from pydantic import BaseModel
 
 from .archive import get_archive
 
-# ComicInfo tag names (case-insensitive in XML). Series excluded.
+# ComicInfo tag names (case-insensitive in XML).
 TAG_MAP = {
     "title": "title",
     "series": "series",
     "writer": "writer",
     "penciller": "penciller",
     "artist": "artist",
+    "issue": "issue_number",
     "number": "issue_number",
     "month": "month",
     "year": "year",
@@ -99,7 +100,7 @@ def _local_name(tag: str) -> str:
 
 
 def parse_comicinfo_xml(xml_bytes: bytes) -> ComicInfoParsed:
-    """Parse ComicInfo.xml content into a validated Pydantic model. <Series> is ignored."""
+    """Parse ComicInfo.xml content into a validated Pydantic model."""
     raw: dict[str, object] = {}
     try:
         root = ET.fromstring(xml_bytes)

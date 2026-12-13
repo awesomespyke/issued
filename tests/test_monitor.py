@@ -184,3 +184,25 @@ def test_process_queue_rescans_when_mount_returns(tmp_path, monkeypatch):
     assert scanned == ["scan"]
 
 
+
+
+def test_epub_monitor_events():
+    from pathlib import Path
+    from queue import Queue
+    from watchdog.events import FileCreatedEvent, FileModifiedEvent
+    from server.monitor import ComicLibraryHandler
+
+    for event_type, method in (
+        (FileCreatedEvent, "on_created"),
+        (FileModifiedEvent, "on_modified"),
+    ):
+        tasks = Queue()
+        handler = ComicLibraryHandler(tasks, debounce_seconds=0)
+        path = "Publication.epub"
+
+        getattr(handler, method)(event_type(path))
+
+        task = tasks.get_nowait()
+        assert task.action == "scan_file"
+        assert task.path == Path(path)
+        assert tasks.empty()

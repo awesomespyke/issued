@@ -19,7 +19,7 @@ from .config import IssuedConfig
 from .logging_config import get_logger
 from .scanner import (
     delete_path,
-    is_comic_file,
+    is_library_file,
     library_is_ready,
     move_path,
     scan_file,
@@ -55,7 +55,7 @@ class ComicLibraryHandler(FileSystemEventHandler):
 
         if event.is_directory:
             self.task_queue.put(MonitorTask("scan_folder", path))
-        elif is_comic_file(path):
+        elif is_library_file(path):
             self.task_queue.put(MonitorTask("scan_file", path))
 
     def on_deleted(self, event: FileSystemEvent) -> None:
@@ -79,7 +79,7 @@ class ComicLibraryHandler(FileSystemEventHandler):
             return
 
         path = Path(event.src_path)
-        if path.name.startswith("._") or not is_comic_file(path):
+        if path.name.startswith("._") or not is_library_file(path):
             return
 
         # Simple debounce for modified files

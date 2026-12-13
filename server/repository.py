@@ -279,12 +279,6 @@ class Repository:
             self.session.add(comic)
             self.session.flush()
 
-    def folder_has_subfolders(self, folder_id: int) -> bool:
-        """Return True if this folder has any child folders (i.e. is not a leaf)."""
-        statement = select(func.count()).select_from(Folder).where(Folder.parent_id == folder_id)
-        count = self.session.exec(statement).one()
-        return count > 0
-
     def update_comic_metadata(self, comic_id: int, payload: ComicMetadataUpdate) -> None:
         """Update metadata row for a comic. Only non-None fields in payload are set."""
         statement = select(ComicMetadata).where(ComicMetadata.comic_id == comic_id)

@@ -331,7 +331,7 @@ def process_comic(
     config: IssuedConfig,
     repo: Repository,
     force: bool,
-) -> tuple[Optional[int], bool, bool, bool]:
+) -> tuple[Optional[str], bool, bool, bool]:
     """Process a single comic file.
     
     Returns: (comic_uuid, was_existing, should_skip, thumbnail_generated)
@@ -354,11 +354,6 @@ def process_comic(
     except Exception as exc:
         logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {comic_path.name} - CORRUPT: {exc}")
 
-        if existing:
-            deleted_uuids = repo.delete_comic_by_path(comic_path)
-            repo.commit()
-            if deleted_uuids:
-                delete_thumbnails(deleted_uuids, config.thumbnails_dir)
 
         return None, existing, True, False
 
@@ -371,11 +366,6 @@ def process_comic(
     except Exception as exc:
         logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {comic_path.name} - CORRUPT: {exc}")
         
-        if existing:
-            deleted_uuids = repo.delete_comic_by_path(comic_path)
-            repo.commit()
-            if deleted_uuids:
-                delete_thumbnails(deleted_uuids, config.thumbnails_dir)
 
         return None, existing, True, False
 
@@ -399,29 +389,17 @@ def process_comic(
     # Generate thumbnail
     thumb_success = generate_thumbnail_for_comic(comic.uuid, comic_path, config, repo)
 
-    # ComicInfo.xml metadata.
-    # Embedded ComicInfo is authoritative; folder-derived series is a fallback.
+    # Bibliographic series membership comes from embedded metadata,
+    # never from the publication's storage directory.
     comicinfo = read_comicinfo_from_archive(comic_path)
-    is_leaf = not repo.folder_has_subfolders(folder_id)
-    series_from_folder = comic_path.parent.name if is_leaf else None
-
     comicinfo_fields = comicinfo.model_dump() if comicinfo else {}
 
     # Tags are stored through the many-to-many tag index, not metadata.
     embedded_tags = comicinfo_fields.pop("tags", None)
 
     if comicinfo is not None:
-        series = comicinfo_fields.pop("series", None) or series_from_folder
-        payload = ComicMetadataUpdate(
-            series=series,
-            **comicinfo_fields,
-        )
+        payload = ComicMetadataUpdate(**comicinfo_fields)
         repo.sync_comic_metadata(comic.id, payload)
-    elif series_from_folder is not None:
-        repo.update_comic_metadata(
-            comic.id,
-            ComicMetadataUpdate(series=series_from_folder),
-        )
 
     # ComicInfo tags are authoritative for descriptive tags.
     tags = (
@@ -454,9 +432,22 @@ def scan_file(path: Path, config: IssuedConfig) -> None:
         # Get/Create folder for this file
         folder = repo.get_or_create_folder(path.parent)
         
-        process_comic(
+        process_publication(
             path, folder.id, config, repo, force=False
         )
+
+
+def process_publication(
+    path: Path,
+    folder_id: int,
+    config: IssuedConfig,
+    repo: Repository,
+    force: bool,
+) -> tuple[Optional[str], bool, bool, bool]:
+    """Process a supported publication using its appropriate reader."""
+    if path.suffix.lower() == ".epub":
+        return process_epub(path, folder_id, config, repo, force)
+    return process_comic(path, folder_id, config, repo, force)
 
 
 def scan_folder(
@@ -476,7 +467,7 @@ def scan_folder(
         files = sorted(files, key=_natural_sort_key)
         for file in files:
             file_path = Path(root) / file
-            if is_comic_file(file_path) and not file_path.name.startswith("._"):
+            if is_library_file(file_path) and not file_path.name.startswith("._"):
                 comic_files.append(file_path)
     comic_files.sort(key=_path_natural_sort_key)
     
@@ -490,7 +481,7 @@ def scan_folder(
             for comic_path in comic_files:
                 folder = repo.get_or_create_folder(comic_path.parent)
                 
-                process_comic(
+                process_publication(
                     comic_path, folder.id, config, repo, force=False
                 )
 
@@ -500,7 +491,7 @@ def delete_path(path: Path, config: IssuedConfig) -> None:
     with Session(get_engine()) as session:
         repo = Repository(session, config.library_path)
         try:
-            if path.is_dir() or (not path.exists() and path.suffix not in COMIC_EXTENSIONS):
+            if path.is_dir() or (not path.exists() and path.suffix.lower() not in LIBRARY_EXTENSIONS):
                 # It's a folder (or was a folder)
                 comic_uuids = repo.delete_comics_under_path(path)
                 repo.delete_folder_by_path(path)
@@ -536,7 +527,7 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                 is_folder = dest_path.is_dir()
             else:
                 # Fallback heuristic
-                is_folder = src_path.suffix not in COMIC_EXTENSIONS
+                is_folder = src_path.suffix.lower() not in LIBRARY_EXTENSIONS
             
             if is_folder:
                 # Folder moved
@@ -555,7 +546,7 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                 
             else:
                 # File moved
-                if not is_comic_file(dest_path):
+                if not is_library_file(dest_path):
                     return
 
                 comic = repo.get_comic_by_path(src_path)
@@ -573,7 +564,7 @@ def move_path(src_path: Path, dest_path: Path, config: IssuedConfig) -> None:
                     logger.info(f"[ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢] Moved: {src_path.name} ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ {dest_path.name}")
                 else:
                     # Treat as new if not found
-                    process_comic(dest_path, repo.get_or_create_folder(dest_path.parent).id, config, repo, False)
+                    process_publication(dest_path, repo.get_or_create_folder(dest_path.parent).id, config, repo, False)
 
         except Exception as e:
             logger.error(f"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Failed to move {src_path.name}: {e}")
@@ -628,14 +619,9 @@ def scan_library(
             for comic_path in comic_files:
                 processed_paths.add(comic_path.resolve())
                 
-                if comic_path.suffix.lower() == ".epub":
-                    comic_uuid, was_existing, should_skip, thumb_gen = process_epub(
-                        comic_path, folder.id, config, repo, force
-                    )
-                else:
-                    comic_uuid, was_existing, should_skip, thumb_gen = process_comic(
-                        comic_path, folder.id, config, repo, force
-                    )
+                comic_uuid, was_existing, should_skip, thumb_gen = process_publication(
+                    comic_path, folder.id, config, repo, force
+                )
                 
                 if should_skip:
                     stats["skipped"] += 1

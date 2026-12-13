@@ -33,8 +33,8 @@ def test_parse_comicinfo_one_shot():
     assert m.language_iso == "en"
     assert m.genre == "Superhero"
     assert m.publisher == "Marvel"
-    # Series is not in ComicInfoParsed (we use folder name when leaf)
-    assert "series" not in m.model_dump()
+    # Embedded series metadata is authoritative.
+    assert m.series == "Carnage"
 
 
 def test_parse_comicinfo_series_issue():
@@ -57,7 +57,7 @@ def test_parse_comicinfo_series_issue():
     assert m.year == 2025
     assert m.notes == "Scraped metadata from Amazon [ASINB0FFY6NJKX]"
     assert m.language_iso == "en"
-    assert "series" not in m.model_dump()
+    assert m.series == "Batman"
 
 
 def test_parse_comicinfo_with_namespace():
@@ -80,7 +80,7 @@ def test_parse_comicinfo_with_namespace():
     assert m.year == 2025
     assert m.notes == "Scraped metadata from Amazon [ASINB0FK44W12C]"
     assert m.language_iso == "en"
-    assert "series" not in m.model_dump()
+    assert m.series == "Unbreakable X-Men"
 
 
 def test_parse_comicinfo_empty_invalid():
@@ -88,3 +88,7 @@ def test_parse_comicinfo_empty_invalid():
     for xml in (b"", b"<root></root>", b"not xml at all"):
         m = parse_comicinfo_xml(xml)
         assert m.model_dump(exclude_none=True) == {}
+
+def test_number_takes_precedence_over_issue():
+    xml = b"<ComicInfo><Number>7</Number><Issue>3</Issue></ComicInfo>"
+    assert parse_comicinfo_xml(xml).issue_number == 7
